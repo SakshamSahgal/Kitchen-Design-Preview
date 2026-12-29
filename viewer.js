@@ -223,7 +223,9 @@
         plan: { eye: [1000, 6200, -1000], target: [1000, 0, -1001] },
         inside: { eye: [580, 1510, -2080], target: [1120, 1150, -360] },
         sink: { eye: [1300, 1730, -1550], target: [100, 950, -1016] },
-        storage: { eye: [1150, 1350, -700], target: [1600, 650, -2430] },
+        cooking: { eye: [1900, 1650, -1800], target: [980, 1030, -360], fov: 66 },
+        corner: { eye: [1200, 1100, -1300], target: [520, 500, -620], fov: 48 },
+        storage: { eye: [1300, 1250, -500], target: [1260, 600, -2430] },
         pocket: { eye: [1450, 675, -2430], target: [2030, 675, -2500], fov: 75 }
       };
       const p = poses[name] || poses.overview;
@@ -272,6 +274,22 @@
         }
       });
       const failures = [];
+      const approachSwings = new Set();
+      const entry = new THREE.Box3(new THREE.Vector3(-254, 1, -2158), new THREE.Vector3(900, 1930, -1525));
+      const worldTriangles = new Map();
+      function meshTriangles(mesh) {
+        if (worldTriangles.has(mesh)) return worldTriangles.get(mesh);
+        const p = mesh.geometry.attributes.position, indices = mesh.geometry.index;
+        const count = indices ? indices.count : p.count, faces = [];
+        for (let i = 0; i < count; i += 3) {
+          const vertices = [0, 1, 2].map(j =>
+            new THREE.Vector3().fromBufferAttribute(p, indices ? indices.getX(i + j) : i + j).applyMatrix4(mesh.matrixWorld));
+          const face = new THREE.Triangle(...vertices);
+          if (face.getArea() > 0.001) faces.push(face);
+        }
+        worldTriangles.set(mesh, faces);
+        return faces;
+      }
       function trianglesIntersect(a, b) {
         const av = [a.a, a.b, a.c], bv = [b.a, b.b, b.c];
         const edges = v => v.map((p, i) => new THREE.Vector3().subVectors(v[(i + 1) % 3], p));
@@ -295,45 +313,63 @@
         const candidates = originalTriangles.filter(triangle => part.intersectsTriangle(triangle));
         if (!candidates.length) return false;
         if (!mesh.userData.exactClearance) return true;
-        const p = mesh.geometry.attributes.position, indices = mesh.geometry.index;
-        const count = indices ? indices.count : p.count;
-        for (let i = 0; i < count; i += 3) {
-          const vertices = [0, 1, 2].map(j =>
-            new THREE.Vector3().fromBufferAttribute(p, indices ? indices.getX(i + j) : i + j).applyMatrix4(mesh.matrixWorld));
-          const face = new THREE.Triangle(...vertices);
-          if (face.getArea() > 0.001 && candidates.some(other => trianglesIntersect(face, other))) return true;
-        }
-        return false;
+        return meshTriangles(mesh).some(face => candidates.some(other => trianglesIntersect(face, other)));
+      }
+      function partsIntersect(a, b) {
+        if (!a.box.intersectsBox(b.box)) return false;
+        const af = meshTriangles(a.mesh), bf = meshTriangles(b.mesh);
+        if (af.some(face => b.box.intersectsTriangle(face) &&
+          bf.some(other => trianglesIntersect(face, other)))) return true;
+        const inside = (point, faces) => {
+          const ray = new THREE.Ray(point, new THREE.Vector3(1, 0.379, 0.173).normalize());
+          const distances = new Set();
+          faces.forEach(face => {
+            const hit = ray.intersectTriangle(face.a, face.b, face.c, false, new THREE.Vector3());
+            if (hit && hit.distanceTo(point) > 0.001) distances.add(Math.round(hit.distanceTo(point) * 1000));
+          });
+          return distances.size % 2 === 1;
+        };
+        return (a.box.containsBox(b.box) && bf.some(face => inside(face.getMidpoint(new THREE.Vector3()), af))) ||
+          (b.box.containsBox(a.box) && af.some(face => inside(face.getMidpoint(new THREE.Vector3()), bf)));
       }
       const envelopes = proxies.map(info => {
         const [x, d, y, w, depth, h] = info.bounds;
         const box = new THREE.Box3(new THREE.Vector3(x + 1, y + 1, -d - depth + 1), new THREE.Vector3(x + w - 1, y + h - 1, -d - 1));
         const parts = [];
+        const fixedEntryParts = [];
         let hitsArchitecture = false;
         info.group.traverse(mesh => {
           if (!mesh.isMesh) return;
           const part = new THREE.Box3().setFromObject(mesh).expandByScalar(-0.4);
           if (!part.isEmpty()) {
-            parts.push(part);
+            parts.push({ box: part, mesh });
+            let swing = mesh;
+            while (swing && swing !== info.group && !swing.userData.approachSwing) swing = swing.parent;
+            if (swing && swing.userData.approachSwing) {
+              if (entry.intersectsBox(part)) approachSwings.add(swing.name);
+            } else {
+              fixedEntryParts.push(part);
+            }
             if (meshHitsArchitecture(mesh, part)) hitsArchitecture = true;
           }
         });
         if (hitsArchitecture) {
           failures.push(info.name + ': intersects existing architecture');
         }
-        return { name: info.name, box, parts, info };
+        return { name: info.name, box, parts, fixedEntryParts, info };
       });
       for (let i = 0; i < envelopes.length; i++) {
         for (let j = i + 1; j < envelopes.length; j++) {
           if (envelopes[i].box.intersectsBox(envelopes[j].box) &&
-              envelopes[i].parts.some(a => envelopes[j].parts.some(b => a.intersectsBox(b)))) {
+              envelopes[i].parts.some(a => envelopes[j].parts.some(b => partsIntersect(a, b)))) {
             failures.push(envelopes[i].name + ': overlaps ' + envelopes[j].name);
           }
         }
       }
-      const entry = new THREE.Box3(new THREE.Vector3(-254, 1, -2158), new THREE.Vector3(900, 1930, -1525));
       envelopes.forEach(e => {
-        if (e.info.opening !== 'door' && entry.intersectsBox(e.box)) failures.push(e.name + ': obstructs entrance approach');
+        if (e.info.opening !== 'door' && e.fixedEntryParts.some(part => entry.intersectsBox(part))) {
+          failures.push(e.name + ': obstructs entrance approach');
+        }
       });
       const actualBounds = new THREE.Box3();
       design.traverse(object => {
@@ -343,9 +379,10 @@
         let owner = object;
         while (owner && !owner.userData.module) owner = owner.parent;
         const isDoor = owner && owner.userData.module.opening === 'door';
+        const isWindow = owner && owner.userData.module.opening === 'window';
         const doorHardware = object.name === 'Door handle plate' || object.name === 'Door lever handle';
         // Door infill occupies the existing entrance reveal; only its handles project beyond it.
-        const minX = isDoor ? -254.1 - (doorHardware ? 12 : 0) : -203.3;
+        const minX = isDoor ? -254.1 - (doorHardware ? 12 : 0) : isWindow ? -254.1 : -203.3;
         function insideEnvelope(p) {
           const inRoom = p.y >= -0.1 && p.y <= 2032.1 && p.x <= 2336.9 &&
             p.x >= minX && p.z <= 0.1 && p.z >= -2159.1;
@@ -370,7 +407,8 @@
           failures.push(object.name + ': outside room envelope');
         }
       });
-      return { passed: failures.length === 0, failures, modules: proxies.map(({ group, ...info }) => info),
+      return { passed: failures.length === 0, failures, temporaryApproachSwings: [...approachSwings],
+        modules: proxies.map(({ group, ...info }) => info),
         architectureTriangles: originalTriangles.length, actualBounds: { min: actualBounds.min.toArray(), max: actualBounds.max.toArray() },
         ...studio.metrics };
     }
@@ -405,14 +443,6 @@
       }));
       return `<?xml version="1.0" encoding="utf-8"?><COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1"><asset><contributor><authoring_tool>Kitchen Studio - modular concept</authoring_tool></contributor><created>2026-12-28T19:00:00Z</created><modified>${new Date().toISOString()}</modified><unit name="meter" meter="1"/><up_axis>Y_UP</up_axis></asset><library_effects>${effectsXML}</library_effects><library_materials>${materialsXML}</library_materials><library_geometries>${geometryXML}</library_geometries><library_visual_scenes><visual_scene id="Kitchen">${nodes}</visual_scene></library_visual_scenes><scene><instance_visual_scene url="#Kitchen"/></scene></COLLADA>`;
     }
-    $('export').onclick = () => {
-      const url = URL.createObjectURL(new Blob([exportCollada()], { type: 'model/vnd.collada+xml' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'Kitchen-Furnished.dae';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    };
     window.kitchen = { ...studio, camera, controls, renderer, audit, exportCollada, pose, setLightingMode };
     const report = audit();
     document.body.dataset.loaded = 'true';

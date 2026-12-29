@@ -25,6 +25,14 @@ window.prepareCabinetStyle = function (studio) {
   materials.cabinetInterior = new THREE.MeshStandardMaterial({
     name: 'Oak cabinet interior', color: 0xf1e3cc, map: texture, roughness: 0.82
   });
+  materials.cabinetGlass = new THREE.MeshPhysicalMaterial({
+    name: 'Clear cabinet glazing - 6 mm', color: 0xddece7, transparent: true,
+    opacity: 0.18, roughness: 0.06, metalness: 0, clearcoat: 1,
+    clearcoatRoughness: 0.08, envMapIntensity: 0.5, side: THREE.DoubleSide, depthWrite: false
+  });
+  materials.cabinetHardware = new THREE.MeshStandardMaterial({
+    name: 'Brushed bronze cabinet pulls', color: 0x4c3b28, metalness: 0.75, roughness: 0.35
+  });
   materials.ledWarm = new THREE.MeshStandardMaterial({
     name: '3000K cabinet LED diffuser', color: 0xffedc8, emissive: 0xffbd63,
     emissiveIntensity: 1.6, toneMapped: false
@@ -33,21 +41,24 @@ window.prepareCabinetStyle = function (studio) {
     name: 'Cabinet LED diffuser - off', color: 0xe9e5d9, roughness: 0.55
   });
   studio.cabinetDoors = [];
+  studio.cabinetDrawers = [];
   studio.cabinetLighting = [];
   const initiallyOpen = new URLSearchParams(location.search).get('cabinets') !== 'closed';
   studio.cabinetsOpen = initiallyOpen;
   studio.cabinetLightingEnabled = true;
   studio.syncCabinetLighting = () => {
     studio.invalidateShadows();
-    studio.cabinetsOpen = studio.cabinetDoors.some(door => door.open);
+    studio.cabinetsOpen = studio.cabinetDoors.some(door => door.open) ||
+      studio.cabinetDrawers.some(drawer => drawer.open);
     studio.cabinetLighting.forEach(({ parent, strip, lights }) => {
       const on = studio.cabinetLightingEnabled &&
-        studio.cabinetDoors.some(door => door.pivot.parent === parent && door.open);
+        (parent.userData.glazedDisplay || parent.userData.openStorage || parent.userData.drawerOpen ||
+          studio.cabinetDoors.some(door => door.pivot.parent === parent && door.open));
       lights.forEach(light => { light.intensity = on ? light.userData.onIntensity : 0; });
       strip.material = on ? materials.ledWarm : materials.ledOff;
     });
     const button = document.getElementById('cabinets-toggle');
-    if (button) button.textContent = studio.cabinetsOpen ? 'Close cabinet doors' : 'Open cabinet doors';
+    if (button) button.textContent = studio.cabinetsOpen ? 'Close cabinets / drawers' : 'Open cabinets / drawers';
     if (studio.metrics) studio.metrics.cabinetDoorsOpen = studio.cabinetsOpen;
   };
   studio.setCabinetDoor = (pivot, open, immediate = false) => {
@@ -65,7 +76,7 @@ window.prepareCabinetStyle = function (studio) {
     studio.cabinetDoors.push(door);
     pivot.rotation.y = initiallyOpen ? angle : 0;
     studio.registerAction(pivot, {
-      id: pivot.name, label: pivot.name.replace(' door hinge', ' door').replace(' hinge', ' door'),
+      id: pivot.name, label: pivot.name.replace(/\bhinge\b/, 'door').replace(/\bdoor door\b/, 'door'),
       getOpen: () => door.open,
       setOpen: (open, immediate) => studio.setCabinetDoor(pivot, open, immediate)
     });
@@ -77,6 +88,35 @@ window.prepareCabinetStyle = function (studio) {
         setOpen: (open, immediate) => studio.cabinetDoors
           .filter(item => item.pivot.parent === cabinet)
           .forEach(item => studio.setCabinetDoor(item.pivot, open, immediate))
+      });
+    }
+    studio.syncCabinetLighting();
+  };
+  studio.setCabinetDrawer = (group, open, immediate = false) => {
+    const drawer = studio.cabinetDrawers.find(item => item.group === group);
+    if (!drawer) return;
+    drawer.open = group.userData.drawerOpen = open;
+    studio.moveTo(group.position, 'z', open ? -drawer.travel : 0, immediate);
+    studio.syncCabinetLighting();
+  };
+  studio.registerCabinetDrawer = (group, travel) => {
+    const drawer = { group, travel, open: initiallyOpen };
+    studio.cabinetDrawers.push(drawer);
+    group.position.z = initiallyOpen ? -travel : 0;
+    group.userData.drawerOpen = initiallyOpen;
+    studio.registerAction(group, {
+      id: group.name, label: group.name,
+      getOpen: () => drawer.open,
+      setOpen: (open, immediate) => studio.setCabinetDrawer(group, open, immediate)
+    });
+    const cabinet = group.parent;
+    if (!cabinet.userData.interaction) {
+      studio.registerAction(cabinet, {
+        id: 'cabinet:' + cabinet.name, label: cabinet.name,
+        getOpen: () => studio.cabinetDrawers.some(item => item.group.parent === cabinet && item.open),
+        setOpen: (open, immediate) => studio.cabinetDrawers
+          .filter(item => item.group.parent === cabinet)
+          .forEach(item => studio.setCabinetDrawer(item.group, open, immediate))
       });
     }
     studio.syncCabinetLighting();
@@ -96,33 +136,36 @@ window.prepareCabinetStyle = function (studio) {
     parent.add(mesh);
     return mesh;
   };
-  studio.registerRecessedLed = (parent, name, channel, strip, surface) => {
+  studio.registerRecessedLed = (parent, name, channel, strip, surface, intensity = 2.1,
+    emitterFractions = [0.28, 0.72], lighting = {}) => {
     strip.updateWorldMatrix(true, false);
     const bounds = new THREE.Box3().setFromObject(strip);
     const size = bounds.getSize(new THREE.Vector3());
     const middle = bounds.getCenter(new THREE.Vector3());
-    const lights = [0.28, 0.72].map(fraction => {
+    const lights = emitterFractions.map(fraction => {
       const x = size.x > size.z ? bounds.min.x + size.x * fraction : middle.x;
       const z = size.z > size.x ? bounds.min.z + size.z * fraction : middle.z;
       const y = surface.kind === 'horizontal' ? surface.y : surface.underside(x);
-      const light = new THREE.SpotLight(0xffdfb5, 2.1, 2000, 1.05, 0.8, 1.5);
-      light.name = name + ' shadowed interior emitter ' + fraction;
-      light.position.set(x, y - 6, z);
-      light.target.position.set(x + 25, Math.max(175, y - 850), z - 90);
-      light.castShadow = true;
+      const light = new THREE.SpotLight(0xffdfb5, intensity, lighting.distance || 2000,
+        lighting.angle || 1.05, 0.8, 1.5);
+      light.name = name + ' interior emitter ' + fraction;
+      light.position.copy(parent.worldToLocal(new THREE.Vector3(x, y - 6, z)));
+      const target = lighting.target || new THREE.Vector3(x + 25, Math.max(175, y - 850), z - 90);
+      light.target.position.copy(parent.worldToLocal(target.clone()));
+      light.castShadow = lighting.castShadow !== false;
       light.shadow.mapSize.set(1024, 1024);
       light.shadow.camera.near = 8;
       light.shadow.camera.far = 2000;
       light.shadow.bias = -0.00015;
       light.shadow.normalBias = 0.6;
-      light.userData.onIntensity = 2.1;
+      light.userData.onIntensity = intensity;
       parent.add(light, light.target);
       return light;
     });
     studio.cabinetLighting.push({ parent, channel, strip, light: lights[0], lights, surface, recessedDepthMm: 6 });
     studio.syncCabinetLighting();
   };
-  studio.routedRectPanel = (parent, name, p, g) => {
+  studio.routedRectPanel = (parent, name, p, g, lighting = {}) => {
     const wood = (suffix, x, d, y, w, depth, h) => {
       if (Math.min(w, depth, h) > 0) box(parent, name + suffix, x, d, y, w, depth, h, 'cabinetInterior');
     };
@@ -135,7 +178,7 @@ window.prepareCabinetStyle = function (studio) {
     const strip = box(parent, name + ' flush diffuser', g.x + 0.5, g.d + 0.5, p.y, g.w - 1, g.depth - 1, 2, 'ledWarm');
     studio.registerRecessedLed(parent, name, channel, strip, {
       kind: 'horizontal', y: p.y, timberThicknessMm: p.h, remainingTimberMm: p.h - 6
-    });
+    }, lighting.intensity, lighting.emitterFractions, lighting);
   };
   studio.profileBand = (parent, name, x1, x2, front, depth, low, high, material = 'cabinetWood') => {
     const xs = [x1, ...[1778].filter(x => x > x1 && x < x2), x2];
@@ -143,7 +186,28 @@ window.prepareCabinetStyle = function (studio) {
       ...xs.map(x => [x, low(x)]), ...xs.slice().reverse().map(x => [x, high(x)])
     ], front, depth, material);
   };
-  studio.routedSlopingTop = (parent, name, x1, x2, front, depth, top) => {
+  studio.glazedSlopingDoor = (parent, name, width, bottom, upper) => {
+    const frame = new THREE.Group();
+    frame.name = name;
+    parent.add(frame);
+    const x1 = 2, x2 = width - 2, rail = 30;
+    const inset = rail * Math.hypot(1, (upper(x2) - upper(x1)) / (x2 - x1));
+    const band = (suffix, a, b, low, high) =>
+      studio.profileBand(frame, name + suffix, a, b, 0, 18, low, high);
+    band(' hinge stile', x1, x1 + rail, () => bottom, upper);
+    band(' handle stile', x2 - rail, x2, () => bottom, upper);
+    band(' bottom rail', x1 + rail, x2 - rail, () => bottom, () => bottom + rail);
+    band(' sloping top rail', x1 + rail, x2 - rail, x => upper(x) - inset, upper);
+    const pane = studio.profileBand(frame, name + ' glass pane',
+      x1 + rail + 0.5, x2 - rail - 0.5, 6, 6,
+      () => bottom + rail + 0.5, x => upper(x) - inset - 0.5, 'cabinetGlass');
+    pane.castShadow = pane.receiveShadow = false;
+    box(parent, name + ' bronze pull', width - 21, -10,
+      Math.min(680, upper(width - 17) - 100), 8, 10, 64, 'cabinetHardware');
+    return frame;
+  };
+  studio.routedSlopingTop = (parent, name, x1, x2, front, depth, top, intensity = 2.1,
+    emitterFractions) => {
     const bottom = x => top(x) - 18;
     const gx1 = x1 + 20, gx2 = x2 - 20, gd = front + 40;
     const band = (suffix, a, b, d, length, low, high, mat) =>
@@ -159,14 +223,15 @@ window.prepareCabinetStyle = function (studio) {
       bottom, x => bottom(x) + 2, 'ledWarm');
     studio.registerRecessedLed(parent, name, channel, strip, {
       kind: 'sloping', underside: bottom, timberThicknessMm: 18, remainingTimberMm: 12
-    });
+    }, intensity, emitterFractions);
   };
   studio.setCabinetDoors = (open, immediate = false) => {
     studio.cabinetDoors.forEach(({ pivot }) => studio.setCabinetDoor(pivot, open, immediate));
+    studio.cabinetDrawers.forEach(({ group }) => studio.setCabinetDrawer(group, open, immediate));
   };
   const button = document.createElement('button');
   button.id = 'cabinets-toggle';
-  button.textContent = studio.cabinetsOpen ? 'Close cabinet doors' : 'Open cabinet doors';
+  button.textContent = studio.cabinetsOpen ? 'Close cabinets / drawers' : 'Open cabinets / drawers';
   button.style.cssText = 'width:100%;margin-bottom:8px';
   button.onclick = () => studio.setCabinetDoors(!studio.cabinetsOpen);
   document.querySelector('.views').after(button);
@@ -177,58 +242,64 @@ window.prepareCabinetStyle = function (studio) {
 };
 
 window.buildAccessiblePocket = function (studio) {
-  const { box, module, text, profileBand, profilePanel, routedSlopingTop } = studio;
-  const left = 1358;
+  const { box, module, text, profileBand, routedSlopingTop, glazedSlopingDoor } = studio;
+  const left = 1363;
   const front = 2179;
+  const depth = 850;
   const bottom = 121.6;
   const roof = x => x <= 1778 ? 355.6 + 0.875 * (x - 762) : 1244.6;
   const top = x => roof(x) - 15;
   const right = left + 400;
   const pocketEnd = 2194.8;
   const pocketFront = 2230;
-  const pocketDepth = 580;
+  const pocketDepth = 800;
   const cabinet = module(studio.design, {
     name: 'Slope-fitted cabinet with internal pocket door',
-    size: '400 mm width / 600 mm depth / roof-following height / unpartitioned return',
-    note: 'No shelves or internal dividers. Trapezoidal outer door follows the existing triangle. One inner side door opens into the unpartitioned blind pocket. Recessed LEDs are flush with routed timber.',
-    bounds: [1335, 1740, 101.6, 859.8, 1070, 1128],
+    size: '400 mm width / 850 mm fitted depth / roof-following height / 800 mm deep return',
+    note: 'Oak-framed clear glass outer door. No shelves or internal dividers: the inner side door and blind-pocket access remain unobstructed. Recessed display lighting remains on behind the glass.',
+    bounds: [1335, 1740, 101.6, 859.8, 1308, 1128],
     cabinet: true,
     zone: 'understairs'
   });
-  profileBand(cabinet, 'Access cabinet left side', left, left + 18, front, 600, () => bottom, top);
-  box(cabinet, 'Access cabinet bottom', left + 18, front, bottom, 382, 600, 18, 'cabinetInterior');
-  routedSlopingTop(cabinet, 'Access sloping top LED', left + 18, right, front, 600, top);
-  profileBand(cabinet, 'Access cabinet sloping back', left + 18, right, front + 582, 18,
+  cabinet.userData.glazedDisplay = true;
+  profileBand(cabinet, 'Access cabinet left side', left, left + 18, front, depth, () => bottom, top);
+  box(cabinet, 'Access cabinet bottom', left + 18, front, bottom, 382, depth, 18, 'cabinetInterior');
+  routedSlopingTop(cabinet, 'Access sloping top LED', left + 18, right, front, depth, top);
+  profileBand(cabinet, 'Access cabinet sloping back', left + 18, right, front + depth - 18, 18,
     () => bottom + 18, x => top(x) - 18, 'cabinetInterior');
   profileBand(cabinet, 'Internal doorway front stile', right - 18, right, front, 50,
     () => bottom + 18, x => top(x) - 18);
-  profileBand(cabinet, 'Internal doorway rear jamb', right - 18, right, 2632, front + 582 - 2632,
+  profileBand(cabinet, 'Internal doorway rear jamb', right - 18, right, 2632, front + depth - 18 - 2632,
     () => bottom + 18, x => top(x) - 18);
   box(cabinet, 'Blind-pocket outer support', pocketEnd - 18, pocketFront, bottom, 18, pocketDepth,
     top(pocketEnd) - bottom, 'cabinetWood');
   profileBand(cabinet, 'Blind-pocket back', right, pocketEnd - 18, pocketFront + pocketDepth - 18, 18,
     () => bottom, top, 'cabinetInterior');
   box(cabinet, 'Blind-pocket floor', right, pocketFront, bottom, pocketEnd - right - 18, pocketDepth - 18, 18, 'cabinetInterior');
-  routedSlopingTop(cabinet, 'Blind-pocket top LED', right, pocketEnd - 18, pocketFront, pocketDepth - 18, top);
-  profileBand(cabinet, 'Scribed sloping ceiling closure', left, right, front, 600, top, x => roof(x) - 0.5);
+  routedSlopingTop(cabinet, 'Blind-pocket top LED', right, pocketEnd - 18, pocketFront, pocketDepth - 18, top,
+    4, [0.5]);
+  profileBand(cabinet, 'Scribed sloping ceiling closure', left, right, front, depth, top, x => roof(x) - 0.5);
   profileBand(cabinet, 'Scribed blind-pocket ceiling closure', right, pocketEnd, pocketFront, pocketDepth,
     top, x => roof(x) - 0.5);
+  profileBand(cabinet, 'Access cabinet rear fitting closure', left, right, front + depth,
+    3047.5 - front - depth, () => bottom, x => roof(x) - 0.5);
+  profileBand(cabinet, 'Blind-pocket rear fitting closure', right, pocketEnd, pocketFront + pocketDepth,
+    3047.5 - pocketFront - pocketDepth, () => bottom, x => roof(x) - 0.5);
   profileBand(cabinet, 'Continuous sloping front fascia', left, 1777.5, 2161, 18,
-    x => roof(x) - 40, x => roof(x) - 0.5);
+    top, x => roof(x) - 0.5);
   profileBand(cabinet, 'Scribed right front infill', right, 1777.5, 2161, 18,
-    () => bottom, x => roof(x) - 40);
+    () => bottom, top);
   box(cabinet, 'Scribed plinth closure', left, 2161, 102.1, 1777.5 - left, 18, bottom - 102.1, 'cabinetWood');
-  [[left + 24, front + 30], [right - 55, front + 550], [pocketEnd - 55, pocketFront + 30], [pocketEnd - 55, pocketFront + 520]].forEach(([x, d]) => {
+  [[left + 24, front + 30], [left + 24, front + depth - 50],
+    [right - 55, front + 30], [right - 55, front + depth - 50],
+    [pocketEnd - 55, pocketFront + 30], [pocketEnd - 55, pocketFront + pocketDepth - 55]].forEach(([x, d]) => {
     box(cabinet, 'Levelling foot on existing raised base', x, d, 101.6, 30, 30, 20, 'black');
   });
   const door = new THREE.Group();
   door.name = 'Access cabinet door hinge';
-  door.position.set(left, 0, -2159);
+  door.position.set(left, 0, -2160);
   cabinet.add(door);
-  profilePanel(door, 'Trapezoidal oak access door', [
-    [2, bottom + 2], [398, bottom + 2], [398, top(left + 398) - 3], [2, top(left + 2) - 3]
-  ], -18, 18);
-  box(door, 'Access door recessed finger pull', 345, -20, 710, 36, 2, 5, 'black');
+  glazedSlopingDoor(door, 'Glazed oak access door', 400, bottom + 2, x => top(left + x) - 3);
   studio.registerCabinetDoor(door, -Math.PI / 2);
   const innerDoor = new THREE.Group();
   innerDoor.name = 'Internal blind-pocket door hinge';
@@ -249,7 +320,8 @@ window.buildAccessiblePocket = function (studio) {
     access.textContent = open ? 'Close internal pocket door' : 'Open internal pocket door';
     if (studio.metrics) studio.metrics.internalPocketDoorOpen = open;
   };
-  studio.pocketAccess = { cabinet, door, innerDoor, openingWidth: 364, sideOpeningDepth: 400, roof, top };
+  studio.pocketAccess = { cabinet, door, innerDoor, openingWidth: 364, sideOpeningDepth: 400,
+    depth, pocketDepth, roof, top };
   const innerAction = studio.registerAction(innerDoor, {
     id: 'inner-pocket', label: 'Internal pocket door',
     getOpen: () => innerOpen, setOpen: studio.setInnerPocketDoor
@@ -257,6 +329,54 @@ window.buildAccessiblePocket = function (studio) {
   access.onclick = innerAction.toggle;
   document.getElementById('cabinets-toggle').after(access);
   text('ONE INNER DOOR / NO SHELVES', 1740, 2410, 1300, 750);
-  text('SLOPE-FITTED OAK FRONT', 1545, 2115, 1310, 650);
+  text('OAK-FRAMED GLASS FRONT', 1545, 2115, 1310, 650);
   return cabinet;
+};
+
+window.buildLowerTriangularCabinets = function (studio) {
+  const { box, module, profileBand, routedSlopingTop, routedRectPanel, glazedSlopingDoor } = studio;
+  const roof = studio.pocketAccess.roof;
+  const top = x => roof(x) - 15;
+  const front = 2179, bottom = 121.6, depth = 850, width = 300;
+  studio.triangularCabinets = [763, 1063].map((left, index) => {
+    const right = left + width;
+    const name = 'Triangular hinged cabinet ' + (index + 1);
+    const cabinet = module(studio.design, {
+      name, size: '300 mm width / 850 mm fitted depth / custom sloping top',
+      note: 'Oak-framed clear glass front with oak shelves and recessed warm lighting above each storage level. Custom full-depth carcass and fitted closures. Close the lowest door before using the approach.',
+      bounds: [left, 1835, 101.6, width, 1213, roof(right) - 101.6],
+      cabinet: true, zone: 'understairs'
+    });
+    cabinet.userData.glazedDisplay = true;
+    profileBand(cabinet, name + ' left side', left, left + 18, front, depth, () => bottom, top);
+    profileBand(cabinet, name + ' right side', right - 18, right, front, depth, () => bottom, top);
+    box(cabinet, name + ' floor', left + 18, front, bottom, width - 36, depth, 18, 'cabinetInterior');
+    profileBand(cabinet, name + ' back', left + 18, right - 18, front + depth - 18, 18,
+      () => bottom + 18, x => top(x) - 18, 'cabinetInterior');
+    routedSlopingTop(cabinet, name + ' recessed LED', left + 18, right - 18, front, depth, top,
+      index ? 2.1 : 1.7, [0.5]);
+    const shelfHeights = index ? [244, 470] : [244];
+    shelfHeights.forEach((y, shelfIndex) => {
+      const p = { x: left + 19, d: front + 24, y, w: width - 38, depth: 780, h: 18 };
+      routedRectPanel(cabinet, name + ' shelf ' + (shelfIndex + 1), p,
+        { x: p.x + 18, d: p.d + 22, w: p.w - 36, depth: 12 },
+        { intensity: index ? 1 : 0.8, emitterFractions: [0.5] });
+    });
+    profileBand(cabinet, name + ' roof closure', left, right, front, depth, top, x => roof(x) - 0.5);
+    profileBand(cabinet, name + ' rear fitting closure', left, right, front + depth,
+      3047.5 - front - depth, () => bottom, x => roof(x) - 0.5);
+    profileBand(cabinet, name + ' sloping fascia', left, right, 2161, 18, top, x => roof(x) - 0.5);
+    box(cabinet, name + ' plinth closure', left, 2161, 102.1, width, 18, bottom - 102.1, 'cabinetWood');
+    for (const x of [left + 24, right - 54]) for (const d of [front + 30, front + depth - 60]) {
+      box(cabinet, name + ' levelling foot', x, d, 101.6, 30, 30, 20, 'black');
+    }
+    const door = new THREE.Group();
+    door.name = name + ' hinge';
+    door.position.set(left, 0, -2160);
+    door.userData.approachSwing = index === 0;
+    cabinet.add(door);
+    const leaf = glazedSlopingDoor(door, name + ' glazed door', width, bottom + 2, x => top(left + x) - 3);
+    studio.registerCabinetDoor(door, -Math.PI / 2);
+    return { cabinet, door, leaf, left, right, width, depth, shelfHeights };
+  });
 };

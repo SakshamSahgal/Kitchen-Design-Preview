@@ -21,7 +21,7 @@ window.buildKitchen = function (studio) {
   const sink = module(design, {
     name: '900 mm sink base / window side',
     size: '900 mm base / 1006 x 620 x 30 mm fitted slab / 900 mm counter height',
-    note: '30 x 18 x 9 inch workstation sink in the standard 900 mm base. Outer body dimensions are user supplied; taps, accessories and cutout are approximate pending manufacturer drawings.',
+    note: '30 x 18 x 9 inch workstation sink in a 900 mm base with a 100 mm corner stile and two nominal 400 mm fronts. The stile keeps the doors clear of the fitted corner return. Sink details and cutout remain provisional.',
     bounds: [-193.2, slabStart, 0, 1040, slabLength, 1320],
     cabinet: true
   });
@@ -35,15 +35,21 @@ window.buildKitchen = function (studio) {
     x: x + 550, d: d + 18, y: 830, w: 30, depth: 864, h: 40
   }, { x: x + 558, d: d + 40, w: 10, depth: 820 });
   box(sink, 'Back top support rail', x + 18, d + 18, 830, 50, 864, 40, 'cabinetInterior');
-  [0, 450].forEach((offset, index) => {
+  const sinkCornerStile = 100;
+  const sinkDoorWidth = 400;
+  box(sink, 'Sink corner clearance stile', x + 580, d, 153, 20, sinkCornerStile, 714, 'cabinetWood');
+  box(sink, 'Sink corner hinge mounting return', x + 550, d + sinkCornerStile - 18,
+    168, 30, 18, 662, 'cabinetInterior');
+  [0, 1].forEach(index => {
     const pivot = new THREE.Group();
     pivot.name = 'Sink cabinet hinge ' + (index + 1);
-    const hingeD = index ? d + 900 : d;
-    const start = index ? -448 : 2;
-    pivot.position.set(x + 580, 0, -hingeD);
+    const hingeD = index ? d + 900 : d + sinkCornerStile;
+    const start = index ? -sinkDoorWidth + 2 : 2;
+    pivot.position.set(x + 600, 0, -hingeD);
     sink.add(pivot);
-    box(pivot, 'Sink door ' + (index + 1), 0, start, 153, 20, 446, 714, 'cabinetWood');
-    box(pivot, 'Sink recessed finger pull ' + (index + 1), 20, start + 140, 848, 2, 166, 4, 'black');
+    box(pivot, 'Sink door ' + (index + 1), -20, start, 153, 20, sinkDoorWidth - 4, 714, 'cabinetWood');
+    box(pivot, 'Sink recessed finger pull ' + (index + 1), 0,
+      start + (sinkDoorWidth - 4 - 166) / 2, 848, 2, 166, 4, 'black');
     studio.registerCabinetDoor(pivot, (index ? 1 : -1) * Math.PI * 70 / 180);
   });
   [slabStart, d + 900].forEach((fd, index) => {
@@ -65,6 +71,9 @@ window.buildKitchen = function (studio) {
   text('WORKSTATION SINK / 30 x 18 x 9 in', 140, sinkCenter, 1410, 730);
   dimension(510, d, 510, d + 900, 40, '900 mm module');
   dimension(510, slabStart, 510, slabEnd, 930, '1006 mm fitted slab');
+  window.buildCookingZone(studio, {
+    sinkFrontX: 426.8, sinkSlabStartD: slabStart, height: 900, thickness: 30
+  });
 
   materials.windowFrame = new THREE.MeshStandardMaterial({
     name: 'Graphite aluminium', color: 0x384e49, roughness: 0.48, metalness: 0.45
@@ -76,10 +85,11 @@ window.buildKitchen = function (studio) {
   const windowUnit = module(design, {
     name: 'Two-track sliding window',
     size: '991 W x 889 H mm / existing opening',
-    note: 'Graphite aluminium frame with two glazed sliding sashes. Slides within its frame, away from the tap. No wall opening changed.',
-    bounds: [-203.2, 508, 1041.4, 48, 990.6, 889],
+    note: 'Graphite aluminium frame starts flush at the exterior wall edge. Two glazed sashes slide within the existing opening, away from the tap. No wall opening changed.',
+    bounds: [-254, 508, 1041.4, 48, 990.6, 889],
     opening: 'window'
   });
+  windowUnit.position.x = -50.8;
   box(windowUnit, 'Window frame - near jamb', -203.2, 508, 1041.4, 40, 30, 889, 'windowFrame');
   box(windowUnit, 'Window frame - far jamb', -203.2, 1468.6, 1041.4, 40, 30, 889, 'windowFrame');
   box(windowUnit, 'Window frame - sill track', -203.2, 538, 1041.4, 40, 930.6, 30, 'windowFrame');
@@ -163,11 +173,14 @@ window.buildKitchen = function (studio) {
   text('SLIDING WINDOW', -120, 1000, 1990, 540);
   text('INWARD DOOR / 575 CLEAR', doorOffsetX + 320, 2040, 1990, 650);
   window.buildAccessiblePocket(studio);
+  window.buildLowerTriangularCabinets(studio);
   studio.metrics = {
-    stage: '8 - interactive fittings / shadowed lighting / scribed triangular cabinet',
+    stage: '13 - illuminated hob drawers / cutlery organizer / deep utensil storage',
     counterHeightMm: 900,
     counterDepthMm: 620,
     sinkBaseWidthMm: 900,
+    sinkDoorNominalWidthsMm: [sinkDoorWidth, sinkDoorWidth],
+    sinkCornerStileMm: sinkCornerStile,
     windowRecessLengthMm: recessEnd - recessStart,
     sinkSlabLengthMm: slabLength,
     slabEndFittingGapMm: fittingGap,
@@ -182,7 +195,29 @@ window.buildKitchen = function (studio) {
     doorLeafWidthMm: 565,
     doorState: 'open inward 90 degrees',
     windowOpeningMm: [990.6, 889],
+    windowOuterFaceXmm: -254,
+    windowAlignment: 'Outer face aligned to the unchanged exterior wall edge',
+    cookingCounterHeightMm: studio.cookingZone.height,
+    cookingCounterDepthMm: studio.cookingZone.front - studio.cookingZone.back,
+    cookingHobWidthMm: studio.cookingZone.hob.width,
+    cookingHobProvisionalCutoutMm: [560, 480],
+    cookingBaseWidthsMm: [300, 600, 450],
+    hobDrawerNominalFrontHeightsMm: studio.cookingZone.hobDrawers.map(drawer => drawer.nominalHeight),
+    hobDrawerExtensionMm: 400,
+    provisionalHobDrawerGapMm: studio.cookingZone.hobDrawerGapMm,
+    hobDrawerArrangementConfirmed: false,
+    hoodClearanceAbovePanSupportsMm: studio.cookingZone.hoodClearanceMm,
+    gasSupplyConfirmed: false,
+    gasVentilationConfirmed: false,
+    hoodOutletConfirmed: false,
     accessCabinetWidthMm: 400,
+    triangularCabinetWidthsMm: [300, 300, 400],
+    triangularCabinetDepthMm: 850,
+    triangularDoorGlazingMm: 6,
+    triangularShelfCounts: [1, 2, 0],
+    blindPocketDepthMm: 800,
+    rearStorageDepthAddedMm: 250,
+    accessCabinetShiftMm: 5,
     accessCabinetClearOpeningMm: 364,
     blindPocketAccess: 'One internal hinged side door; no shelves, baskets or internal dividers',
     internalPocketDoorOpen: false,
@@ -190,12 +225,12 @@ window.buildKitchen = function (studio) {
     cabinetVisibleScribeJointMm: 0.5,
     cabinetDoorsOpen: studio.cabinetsOpen,
     cabinetLedStrips: studio.cabinetLighting.length,
-    cabinetLightingSpecification: 'Warm 3000K diffusers flush in routed 6 mm timber channels; door-sensor concept; moisture protection needed by sink',
+    cabinetLightingSpecification: 'Warm 3000K diffusers flush in routed 6 mm timber channels, including shelf undersides and each hob drawer; glass displays stay lit when shut, opaque bases and drawers use opening sensors; moisture protection needed by sink',
     plumbingConfirmed: false,
     windowOperationConfirmed: false
   };
-  document.getElementById('subtitle').textContent = 'Step 8: interactive fittings, realistic cabinet lighting and a fully scribed triangular front.';
-  document.getElementById('aisle').textContent = 'Remaining units not added';
-  document.getElementById('notes').textContent = 'Unpartitioned oak storage with one inner access door. Custom-scribed oak closures cover the roof, right-side and base gaps, with a 0.5 mm model joint to the unchanged shell. Moving doors retain working reveals. Warm recessed LEDs cast real-time light and shadows. Final scribes and hinges need site fitting.';
-  studio.setStatus('Hover and click doors, window or mixer to operate. Try Evening to inspect the cabinet lighting.');
+  document.getElementById('subtitle').textContent = 'Step 13: a cutlery drawer and two deep utensil drawers beneath the gas hob. Sink-side cabinetry unchanged.';
+  document.getElementById('aisle').textContent = '1534 mm to back-wall opening';
+  document.getElementById('notes').textContent = 'Only the 600 mm hob base has changed: nominal 140 / 290 / 290 mm drawer fronts, a divided cutlery tray, and two deep utensil drawers on 400 mm runners. Each drawer has recessed sensor lighting. A provisional 50 mm gap below the hob body, an illustrative separator and a 163 mm rear service void reserve space; the selected hob supplier must approve the complete heat-separation, ventilation and gas-connection arrangement before manufacture. Sink, adjacent storage, corner fit and 900 mm joined stone are unchanged. No original walls or openings changed.';
+  studio.setStatus('Hover and click drawers, doors, window or mixer to operate. Try Evening to inspect the cabinet lighting.');
 };

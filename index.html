@@ -43,6 +43,8 @@
       <button data-view="plan">Floor plan</button>
       <button data-view="inside">Inside</button>
       <button data-view="sink">Sink / window</button>
+      <button data-view="cooking">Cooking / joined slab</button>
+      <button data-view="corner">Corner fit</button>
       <button data-view="storage">Storage access</button>
       <button data-view="pocket">Inside pocket</button>
     </div>
@@ -55,7 +57,7 @@
       <option value="daylight">Daylight + warm cabinet lighting</option>
       <option value="evening">Evening / cabinet lighting</option>
     </select>
-    <label><input id="cabinet-lights" type="checkbox" checked> Cabinet lights (door sensors)</label>
+    <label><input id="cabinet-lights" type="checkbox" checked> Cabinet lights (display / opening sensors)</label>
     <button id="window-toggle" style="width:100%;margin-top:7px">Open sliding window</button>
     <button id="faucet-toggle" style="width:100%;margin-top:7px" aria-pressed="false">Turn faucet on</button>
     <div class="rule"></div>
@@ -64,11 +66,10 @@
     <div class="metric"><span>Counter height / depth</span><strong>900 / 620 mm</strong></div>
     <div class="metric"><span>Working aisle</span><strong id="aisle">Checking...</strong></div>
     <h2>Selected module</h2>
-    <div id="selection" aria-live="polite">Hover over doors, window or faucet to highlight; click to operate.</div>
+    <div id="selection" aria-live="polite">Hover over drawers, doors, window or faucet to highlight; click to operate.</div>
     <h2>Planning notes</h2>
     <p id="notes">Original walls, window, doorway and external geometry are preserved. Cutaway is a display setting only.</p>
     <p>Plumbing, electrical points, hood clearance and window operation need site / supplier confirmation before manufacture.</p>
-    <button id="export" style="width:100%;margin-top:8px">Download furnished COLLADA (.dae)</button>
     <p id="status">Loading the original local model...</p>
     <p style="font-size:10px">Hover: highlight | Click: operate<br>Drag: orbit | Scroll: zoom | Right-drag: pan</p>
   </aside>
@@ -82,6 +83,7 @@
   <script src="workstation-sink.js"></script>
   <script src="interactions.js"></script>
   <script src="cabinet-system.js"></script>
+  <script src="cooking-zone.js"></script>
   <script src="layout.js"></script>
   <script src="viewer.js"></script>
 </body>
