@@ -1,0 +1,41 @@
+{
+  "name": "Photo-referenced black workstation sink, nominal 30 x 18 x 9 inch",
+  "manufacturer": null,
+  "model_number": null,
+  "units": "mm",
+  "dimension_source": "User-supplied overall dimensions: 30x18x9 Inch",
+  "body_outer_dimensions_mm": {
+    "length": 762,
+    "front_to_back": 457.2,
+    "depth_below_rim_top": 228.6
+  },
+  "coordinate_system": {
+    "x": "Rear to front, 0 to 457.2",
+    "y": "Up; rim top at 0, body bottom at -228.6",
+    "z": "Negative along the 762 mm length",
+    "faucets_and_removable_accessories": "Not included in nominal body dimensions"
+  },
+  "appearance_reference": "User-supplied workstation-sink photograph, 2026-12-29",
+  "photo_based_approximations": [
+    "Gunmetal finish, corner radii, bowl taper and sheet thickness",
+    "Integrated rear control deck, knobs, display and waterfall outlets",
+    "Pull-out mixer, drinking-water tap and soap dispenser",
+    "Removable perforated strainer, roll-up rack and cutting board",
+    "Drain position, waste fitting and tap heights"
+  ],
+  "provisional_cutout_mm": {
+    "length": 736,
+    "front_to_back": 431.2,
+    "rim_overlap_per_side": 13,
+    "status": "Visualization assumption only; not a fabrication template"
+  },
+  "unverified": [
+    "Manufacturer installation template and corner radii",
+    "Required cabinet size, mounting clips and control-box envelope",
+    "Water, waste, Aquaguard connection and any electrical requirements",
+    "Physical product fit, plumbing installation and accessory travel"
+  ],
+  "source": "source/workstation-sink.js",
+  "reference_model": "cad/workstation-sink-30x18x9.dae",
+  "qualification": "Nominal-dimension visual reference, not manufacturer CAD or a fabrication drawing"
+}

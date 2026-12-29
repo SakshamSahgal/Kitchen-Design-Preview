@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Kitchen Studio | Live modular layout</title>
+  <style>
+    :root { color-scheme: light; font-family: "Segoe UI", sans-serif; color: #233d39; }
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; background: #e9e7e1; }
+    canvas { display: block; }
+    #panel { position: absolute; left: 22px; top: 22px; width: 294px; max-height: calc(100vh - 44px); overflow: auto; padding: 23px; border-radius: 15px; background: #fffffff5; box-shadow: 0 8px 40px #263e3818; }
+    .eyebrow { font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: #7d8276; font-weight: 700; }
+    h1 { font-size: 27px; letter-spacing: -1px; margin: 7px 0; font-weight: 600; }
+    h2 { font-size: 12px; margin: 18px 0 8px; text-transform: uppercase; letter-spacing: 1px; }
+    p { font-size: 12px; line-height: 1.65; margin: 7px 0; color: #6b756d; }
+    .views { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 16px 0; }
+    button { border: 1px solid #dce2da; background: #f9faf7; padding: 9px 5px; border-radius: 6px; color: #35534b; cursor: pointer; font: 12px "Segoe UI", sans-serif; }
+    button:hover, button.active { background: #31574b; color: white; border-color: #31574b; }
+    label { display: flex; align-items: center; gap: 7px; font-size: 12px; padding: 5px 0; cursor: pointer; }
+    input { accent-color: #31574b; }
+    .rule { height: 1px; background: #e4e6df; margin: 16px 0; }
+    .metric { display: flex; justify-content: space-between; font-size: 12px; margin: 8px 0; }
+    .metric span { color: #7c857d; }
+    #selection { padding: 10px; border-radius: 7px; background: #eef2ea; font-size: 12px; line-height: 1.6; min-height: 60px; }
+    #status { font-size: 11px; color: #547965; }
+    #stamp { position: absolute; right: 24px; bottom: 20px; font-size: 11px; color: #727c71; text-align: right; line-height: 1.8; pointer-events: none; }
+    #legend { position: absolute; right: 22px; top: 22px; padding: 12px 16px; background: #ffffffe6; border-radius: 10px; font-size: 11px; line-height: 1.9; pointer-events: none; }
+    .dot { display: inline-block; height: 7px; width: 7px; border-radius: 50%; background: #3a836b; margin-right: 7px; }
+    select { width: 100%; padding: 8px; border: 1px solid #dce2da; border-radius: 6px; background: #f9faf7; color: #35534b; }
+    #interaction-hint { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); background: #203d35ed; color: white; padding: 10px 16px; border-radius: 8px; font-size: 12px; pointer-events: none; }
+    @media (max-width: 720px) { #panel { width: 224px; left: 10px; top: 10px; padding: 15px; } #legend { display: none; } }
+  </style>
+</head>
+<body>
+  <aside id="panel">
+    <div class="eyebrow">Existing shell / new interior</div>
+    <h1>Kitchen Studio</h1>
+    <p id="subtitle">Mapping the room and its fixed openings.</p>
+    <div class="views">
+      <button data-view="overview">Overview</button>
+      <button data-view="plan">Floor plan</button>
+      <button data-view="inside">Inside</button>
+      <button data-view="sink">Sink / window</button>
+      <button data-view="storage">Storage access</button>
+      <button data-view="pocket">Inside pocket</button>
+    </div>
+    <label><input id="cutaway" type="checkbox" checked> Cutaway existing walls / ceiling</label>
+    <label><input id="uppers" type="checkbox" checked> Wall storage and appliances</label>
+    <label><input id="labels" type="checkbox" checked> Labels and dimensions</label>
+    <label><input id="clearance" type="checkbox" checked> Entrance / working clearance</label>
+    <h2>Lighting and fittings</h2>
+    <select id="lighting-mode" aria-label="Lighting mode">
+      <option value="daylight">Daylight + warm cabinet lighting</option>
+      <option value="evening">Evening / cabinet lighting</option>
+    </select>
+    <label><input id="cabinet-lights" type="checkbox" checked> Cabinet lights (door sensors)</label>
+    <button id="window-toggle" style="width:100%;margin-top:7px">Open sliding window</button>
+    <button id="faucet-toggle" style="width:100%;margin-top:7px" aria-pressed="false">Turn faucet on</button>
+    <div class="rule"></div>
+    <div class="metric"><span>Main room</span><strong>2083 x 2159 mm</strong></div>
+    <div class="metric"><span>Existing ceiling</span><strong>2032 mm</strong></div>
+    <div class="metric"><span>Counter height / depth</span><strong>900 / 620 mm</strong></div>
+    <div class="metric"><span>Working aisle</span><strong id="aisle">Checking...</strong></div>
+    <h2>Selected module</h2>
+    <div id="selection" aria-live="polite">Hover over doors, window or faucet to highlight; click to operate.</div>
+    <h2>Planning notes</h2>
+    <p id="notes">Original walls, window, doorway and external geometry are preserved. Cutaway is a display setting only.</p>
+    <p>Plumbing, electrical points, hood clearance and window operation need site / supplier confirmation before manufacture.</p>
+    <button id="export" style="width:100%;margin-top:8px">Download furnished COLLADA (.dae)</button>
+    <p id="status">Loading the original local model...</p>
+    <p style="font-size:10px">Hover: highlight | Click: operate<br>Drag: orbit | Scroll: zoom | Right-drag: pan</p>
+  </aside>
+  <div id="legend"><span class="dot"></span><span id="live">Local preview</span><br>Dimensions in mm / concept design</div>
+  <div id="stamp">MODULAR / NATURAL OAK<br>Original architecture retained</div>
+  <div id="interaction-hint" hidden></div>
+  <script src="three.min.js"></script>
+  <script src="OrbitControls.js"></script>
+  <script src="ColladaLoader.js"></script>
+  <script src="model-data.js"></script>
+  <script src="workstation-sink.js"></script>
+  <script src="interactions.js"></script>
+  <script src="cabinet-system.js"></script>
+  <script src="layout.js"></script>
+  <script src="viewer.js"></script>
+</body>
+</html>
