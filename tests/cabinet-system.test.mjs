@@ -213,46 +213,38 @@ test('only the first two cabinets have shelves, fitted below the slope and clear
   assert.deepEqual(obstructions, []);
 });
 
-test('four opaque uppers rebalance left storage and put the supplied-size purifier at the far right', () => {
+test('four opaque uppers share level 300 mm-high fronts and contain no purifier or geyser', () => {
   const k = fixture(true), c = k.cookingZone;
-  assert.deepEqual(Array.from(k.upperCabinets, u => u.width), [250, 300, 450, 450]);
-  assert.deepEqual(Array.from(k.upperCabinets, u => u.left), [1805, 1505, 455, 5]);
-  assert.deepEqual(Array.from(k.upperCabinets.filter(u => u.appliance), u => u), [k.upperCabinets[3]]);
-  const removedGeyser = [];
-  k.upperGroup.traverse(object => { if (/geyser|isolation valve/i.test(object.name)) removedGeyser.push(object.name); });
-  assert.deepEqual(removedGeyser, []);
+  assert.deepEqual(Array.from(k.upperCabinets, u => u.width), [250, 300, 300, 250]);
+  assert.deepEqual(Array.from(k.upperCabinets, u => u.left), [1805, 1505, 605, 355]);
+  const removedAppliances = [];
+  for (const unit of k.upperCabinets) unit.cabinet.traverse(object => {
+    if (/geyser|purifier|aquaguard|isolation valve/i.test(object.name)) removedAppliances.push(object.name);
+  });
+  assert.deepEqual(removedAppliances, []);
   assert.equal(k.upperCabinets[1].left, c.hob.x + c.hob.width);
   assert.equal(k.upperCabinets[2].left + k.upperCabinets[2].width, c.hob.x);
   for (const unit of k.upperCabinets) {
     assert.equal(unit.cabinet.parent, k.upperGroup);
+    assert.equal(unit.height, 300);
+    assert.equal(unit.bottom, 1700);
     assert.equal(unit.depth, 400);
     assert.equal(unit.installationClearancesConfirmed, false);
     const body = new THREE.Box3().setFromObject(unit.cabinet);
-    assert.ok(body.min.y >= 1400 && body.max.y <= 2000);
+    assert.ok(body.min.y >= 1700 && body.max.y <= 2000, 'No side panel or filler may hang below the level row');
     assert.ok(!unit.cabinet.userData.glazedDisplay);
     unit.door.traverse(mesh => { if (mesh.isMesh) assert.ok(!mesh.material.transparent); });
     const door = new THREE.Box3().setFromObject(unit.door);
+    assert.equal(door.min.y, 1702);
+    assert.equal(door.max.y, 1998);
     const center = door.getCenter(new THREE.Vector3());
     const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(unit.door.getWorldQuaternion(new THREE.Quaternion()));
     const hit = new THREE.Raycaster(center.clone().addScaledVector(normal, 100), normal.negate())
       .intersectObjects(unit.cabinet.children, true)[0];
     assert.ok(hit.object.name.includes('opaque oak door'));
-    if (unit.appliance) {
-      const appliance = new THREE.Box3().setFromObject(unit.applianceEnvelope);
-      const size = appliance.getSize(new THREE.Vector3());
-      assert.ok(Math.abs(size.x - 340) < 0.001 && Math.abs(size.y - 460) < 0.001 &&
-        Math.abs(size.z - 220) < 0.001, 'Purifier must use the supplied appliance dimensions');
-      assert.ok(appliance.min.x > unit.left + 18 && appliance.max.x < unit.left + unit.width - 18);
-      assert.ok(appliance.min.y > unit.bottom + 18 && appliance.max.y < 1982);
-      assert.ok(appliance.min.z > -385 && appliance.max.z < -23);
-      assert.ok(!unit.cabinet.children.some(child => /shelf/i.test(child.name)));
-    } else if (unit.height === 300) assert.equal(unit.bottom - 940, 760);
-    else {
-      assert.equal(unit.left - c.hob.x - c.hob.width, 300);
-      assert.deepEqual(Array.from(unit.shelfHeights), [1690]);
-    }
+    assert.equal(unit.bottom - 940, 760);
     const lights = k.cabinetLighting.filter(l => l.parent === unit.cabinet);
-    assert.equal(lights.length, 2 + unit.shelfHeights.length);
+    assert.equal(lights.length, 2);
     assert.ok(lights.every(l => l.recessedDepthMm === 6 && !l.light.castShadow));
     const task = lights.find(l => l.strip.name.includes('underside worktop LED'));
     const inside = lights.filter(l => l !== task);
@@ -271,6 +263,81 @@ test('four opaque uppers rebalance left storage and put the supplied-size purifi
     k.setCabinetDoor(unit.door, false, true);
     assert.equal(task.light.target.getWorldPosition(new THREE.Vector3()).y, 930);
   }
+});
+
+test('upright sideways purifier fits the 350 mm end bay beside mirrored short cabinet pairs', () => {
+  const k = fixture(true), p = k.waterPurifierCabinet;
+  assert.equal(p.left + p.width, k.upperCabinets[3].left);
+  assert.equal(k.upperCabinets[0].width, k.upperCabinets[3].width);
+  assert.equal(k.upperCabinets[1].width, k.upperCabinets[2].width);
+  const b = new THREE.Box3().setFromObject(p.appliance), size = b.getSize(new THREE.Vector3());
+  assert.ok(Math.abs(size.x - 220) < 0.001 && Math.abs(size.z - 340) < 0.001);
+  assert.equal(size.y, 460);
+  assert.ok(b.min.x > 23 && b.max.x < 337);
+  assert.ok(b.min.y >= 1418 - 0.001 && b.max.y < 1982);
+  assert.ok(b.min.z > -385 && b.max.z < -23);
+  assert.deepEqual(p.appliance.up.toArray(), [0, 1, 0]);
+  assert.equal(p.appliance.rotation.x, 0);
+  assert.equal(p.appliance.rotation.z, 0);
+  assert.equal(p.installationConfirmed, false);
+  const forbidden = [];
+  p.cabinet.traverse(o => { if (/geyser/i.test(o.name)) forbidden.push(o.name); });
+  assert.deepEqual(forbidden, []);
+});
+
+test('upper cabinet handles meet in pairs at the shared edges and align in height', () => {
+  const k = fixture();
+  for (const [a, b] of [[k.upperCabinets[0], k.upperCabinets[1]], [k.upperCabinets[2], k.upperCabinets[3]]]) {
+    const first = a.door.getObjectByName(a.cabinet.name + ' bronze pull').getWorldPosition(new THREE.Vector3());
+    const second = b.door.getObjectByName(b.cabinet.name + ' bronze pull').getWorldPosition(new THREE.Vector3());
+    assert.ok(Math.abs((first.x + second.x) / 2 - a.left) < 0.001);
+    assert.ok(Math.abs(Math.abs(first.x - second.x) - 34) < 0.001);
+    assert.equal(first.y, second.y);
+    assert.equal(first.y, 1850);
+  }
+});
+
+test('underside cutout reaches the tap while the complete front and sides stay closed', () => {
+  const k = fixture(true), p = k.waterPurifierCabinet;
+  const eye = p.cabinet.localToWorld(new THREE.Vector3(70, 1300, -201));
+  const direction = new THREE.Vector3(0, 1, 0).transformDirection(p.cabinet.matrixWorld);
+  const hit = () => new THREE.Raycaster(eye, direction).intersectObjects(p.cabinet.children, true)[0]?.object;
+  const lights = k.cabinetLighting.filter(l => l.parent === p.cabinet);
+  const inside = lights.find(l => l.strip.name.includes('interior LED'));
+  const bay = lights.find(l => l.strip.name.includes('underside opening LED'));
+  const task = lights.find(l => l.strip.name.includes('underside worktop LED'));
+  const taskSize = new THREE.Box3().setFromObject(task.strip).getSize(new THREE.Vector3());
+  const taskCenter = task.strip.getWorldPosition(new THREE.Vector3());
+  assert.ok(taskSize.z > taskSize.x, 'Aquaguard underlight must run front-to-back');
+  assert.ok(Math.abs(taskCenter.x - 180) < 0.001 && Math.abs(taskCenter.z + 204) < 0.001);
+  assert.equal(hit(), p.spout, 'There must be a real opening through the horizontal bottom panel');
+  const frontEye = p.cabinet.localToWorld(new THREE.Vector3(70, 1484, 100));
+  const frontDirection = new THREE.Vector3(0, 0, -1).transformDirection(p.cabinet.matrixWorld);
+  assert.equal(new THREE.Raycaster(frontEye, frontDirection).intersectObjects(p.cabinet.children, true)[0]?.object.name,
+    'Aquaguard opaque front service door');
+  const sideEye = p.cabinet.localToWorld(new THREE.Vector3(-100, 1484, -201));
+  const sideDirection = new THREE.Vector3(1, 0, 0).transformDirection(p.cabinet.matrixWorld);
+  assert.equal(new THREE.Raycaster(sideEye, sideDirection).intersectObjects(p.cabinet.children, true)[0]?.object.name,
+    p.cabinet.name + ' left side');
+  assert.equal(p.dispensingOpening.width, 110);
+  assert.equal(p.dispensingOpening.depth, 160);
+  const cup = new THREE.Box3(new THREE.Vector3(30, 1370, -236), new THREE.Vector3(100, 1460, -166))
+    .applyMatrix4(p.cabinet.matrixWorld);
+  p.cabinet.traverse(mesh => {
+    if (mesh.isMesh) assert.ok(!cup.intersectsBox(new THREE.Box3().setFromObject(mesh)),
+      'A 70 mm-wide, 90 mm-high cup intersects ' + mesh.name);
+  });
+  assert.ok(inside.light.intensity === 0 && task.light.intensity > 0 && bay.light.intensity > 0);
+  assert.equal(p.door.rotation.y, 0);
+  assert.equal(new THREE.Box3().setFromObject(p.door).min.y, 1402);
+  assert.equal(p.hatch, undefined);
+  k.setCabinetDoor(p.door, true, true);
+  assert.ok(inside.light.intensity > 0);
+  k.setCabinetDoors(false, true);
+  assert.ok(inside.light.intensity === 0 && task.light.intensity > 0 && bay.light.intensity > 0);
+  k.cabinetLightingEnabled = false;
+  k.syncCabinetLighting();
+  assert.ok(lights.every(l => l.light.intensity === 0));
 });
 
 test('closed glass displays remain illuminated, without changing opaque-door sensors or the master switch', () => {

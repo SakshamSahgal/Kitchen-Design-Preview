@@ -139,21 +139,19 @@ window.populateKitchenDisplays = function (studio) {
     appliance: null, applianceOmittedReason: 'Flush 254 mm niche is too shallow to specify a convection microwave safely',
     powerOutlet, electricalInstallationConfirmed: false
   };
-  materials.serviceAppliance = new THREE.MeshStandardMaterial({ color: 0xf1f2ef, roughness: 0.35 });
   const upperLayout = [
-    { left: 1805, width: 250, height: 600, role: 'Tall wall storage' },
-    { left: 1505, width: 300, height: 300, role: 'Wall storage' },
-    { left: 455, width: 450, height: 300, role: 'Wall storage' },
-    { left: 5, width: 450, height: 600, role: 'Aquaguard enclosure', appliance: 'purifier' }
+    { left: 1805, width: 250 },
+    { left: 1505, width: 300 },
+    { left: 605, width: 300 },
+    { left: 355, width: 250 }
   ];
-  studio.upperCabinets = upperLayout.map(({ left, width, height, role, appliance }, index) => {
+  studio.upperCabinets = upperLayout.map(({ left, width }, index) => {
+    const height = 300, role = 'Wall storage';
     const name = 'Upper cabinet ' + (index + 1) + ' - ' + role;
     const bottom = 2000 - height, depth = 400;
     const cabinet = module(studio.upperGroup, {
       name, size: width + ' x ' + height + ' x 400 mm opaque wall cabinet',
-      note: appliance
-        ? 'Opaque hinged service cabinet, without fixed shelves. Purifier envelope follows the supplied 340 W x 220 D x 460 H mm dimensions; the product appearance is generic. Verify the selected model, connections, mounting and servicing clearances before manufacture. No geyser is installed.'
-        : 'Opaque hinged storage with recessed worktop lighting. Inner cabinets have 760 mm clearance above the pan supports; the taller outer cabinet is 300 mm beyond the hob edge. Confirm the selected hob and hood installation clearances and nominal module availability before manufacture.',
+      note: 'Opaque hinged storage in a uniform 300 mm-high row, with centred recessed worktop lighting. All undersides have 760 mm clearance above the pan supports. No purifier or geyser is installed. Confirm the selected hob and hood installation clearances and nominal module availability before manufacture.',
       bounds: [left, 5, bottom, width, depth, height], cabinet: true
     });
     cabinet.position.set(left + width, 0, -405);
@@ -167,39 +165,93 @@ window.populateKitchenDisplays = function (studio) {
       { x: 38, d: 195, w: width - 76, depth: 12 },
       { intensity: 2.5, emitterFractions: [0.5], castShadow: false, distance: 1100, angle: 1.15,
         target: new THREE.Vector3(left + width / 2, 930, -480), getOpen: () => true });
-    const shelfHeights = !appliance && height > 300 ? [1690] : [];
-    let storageFloor = bottom + 18;
-    for (const y of [...shelfHeights, 1982]) {
-      const target = cabinet.localToWorld(new THREE.Vector3(width / 2, storageFloor + 90, -300));
-      routedRectPanel(cabinet, name + (y === 1982 ? ' interior LED' : ' shelf LED'),
-        { x: 18, d: 20, y, w: width - 36, depth: 362, h: 18 },
-        { x: 38, d: 50, w: width - 76, depth: 12 },
-        { intensity: 1.8, emitterFractions: [0.5], castShadow: false, distance: 750, angle: 1.25, target });
-      if (!appliance) dish(cabinet, 'plates', width / 2, 160, storageFloor, 86, 5);
-      storageFloor = y + 18;
-    }
-    let applianceEnvelope = null;
-    if (appliance === 'purifier') {
-      const x = (width - 340) / 2, d = 155, y = 1470;
-      applianceEnvelope = box(cabinet, 'Water purifier - supplied 340 W x 220 D x 460 H mm envelope',
-        x, d, y, 340, 220, 460, 'serviceAppliance');
-      box(cabinet, 'Purifier front fascia', x + 20, d - 3, y + 80, 300, 3, 340, 'black');
-      box(cabinet, 'Purifier dispensing recess', x + 135, d - 7, y + 20, 70, 4, 65, 'metal');
-      box(cabinet, 'Purifier tap', x + 165, d - 21, y + 60, 10, 18, 12, 'metal');
-      box(cabinet, 'Provisional purifier mounting bracket', (width - 250) / 2, 374, 1780, 250, 8, 50, 'metal');
-    }
+    const target = cabinet.localToWorld(new THREE.Vector3(width / 2, bottom + 108, -300));
+    routedRectPanel(cabinet, name + ' interior LED',
+      { x: 18, d: 20, y: 1982, w: width - 36, depth: 362, h: 18 },
+      { x: 38, d: 50, w: width - 76, depth: 12 },
+      { intensity: 1.8, emitterFractions: [0.5], castShadow: false, distance: 750, angle: 1.25, target });
+    dish(cabinet, 'plates', width / 2, 160, bottom + 18, 86, 5);
     const door = new THREE.Group();
     door.name = name + ' hinge';
-    const rightHand = index === upperLayout.length - 1, offset = rightHand ? -width : 0;
+    const rightHand = index === 1 || index === upperLayout.length - 1, offset = rightHand ? -width : 0;
     door.position.x = rightHand ? width : 0;
     cabinet.add(door);
     box(door, name + ' opaque oak door', offset + 2, 0, bottom + 2, width - 4, 18, height - 4, 'cabinetWood');
     box(door, name + ' bronze pull', offset + (rightHand ? 13 : width - 21), -10,
       bottom + height / 2 - 32, 8, 10, 64, 'cabinetHardware');
     studio.registerCabinetDoor(door, rightHand ? Math.PI / 2 : -Math.PI / 2);
-    return { cabinet, door, left, width, height, depth, bottom, role, appliance, applianceEnvelope, shelfHeights,
+    return { cabinet, door, left, width, height, depth, bottom, role,
       installationClearancesConfirmed: false };
   });
   const end = studio.upperCabinets[0];
-  box(end.cabinet, 'Upper-run 22.8 mm wall fitting scribe', -22.8, 0, 1400, 22.8, 18, 600, 'cabinetWood');
+  box(end.cabinet, 'Upper-run 22.8 mm wall fitting scribe', -22.8, 0, end.bottom, 22.8, 18, end.height, 'cabinetWood');
+  window.buildSidewaysPurifierCabinet(studio);
+};
+
+window.buildSidewaysPurifierCabinet = function (studio) {
+  const { box, module, materials, routedRectPanel } = studio;
+  const name = '350 mm sideways Aquaguard enclosure';
+  const cabinet = module(studio.upperGroup, {
+    name, size: '350 x 600 x 400 mm / upright purifier rotated 90 degrees in plan',
+    note: 'Uses the supplied 340 W x 220 D x 460 H mm overall appliance envelope, upright and turned sideways. The full-height front shutter and both side panels stay closed; a 110 x 160 mm rectangular opening through the horizontal underside gives access directly beneath the tap. Product shape and dispensing recess are generic planning geometry: confirm the selected purifier, tap position, full-water load, structural fixings, connections and filter-removal clearances before manufacture.',
+    bounds: [5, 5, 1400, 350, 400, 600], cabinet: true
+  });
+  cabinet.position.set(355, 0, -405);
+  cabinet.rotation.y = Math.PI;
+  box(cabinet, name + ' right side', 332, 20, 1400, 18, 380, 600, 'cabinetWood');
+  box(cabinet, name + ' back', 18, 382, 1418, 314, 18, 564, 'cabinetInterior');
+  box(cabinet, name + ' left side', 0, 20, 1400, 18, 380, 600, 'cabinetWood');
+
+  const door = new THREE.Group();
+  door.name = 'Aquaguard front service door hinge';
+  door.position.x = 350;
+  cabinet.add(door);
+  box(door, 'Aquaguard opaque front service door', -348, 0, 1402, 346, 18, 596, 'cabinetWood');
+  box(door, 'Aquaguard front service door pull', -337, -10, 1818, 8, 10, 64, 'cabinetHardware');
+  studio.registerCabinetDoor(door, Math.PI / 2);
+
+  materials.purifierBody = new THREE.MeshStandardMaterial({ color: 0xf1f2ef, roughness: 0.35 });
+  const appliance = new THREE.Group();
+  appliance.name = 'Aquaguard - upright 90 degree plan rotation';
+  appliance.position.set(175, -52, -201);
+  appliance.rotation.y = -Math.PI / 2;
+  cabinet.add(appliance);
+  box(appliance, 'Purifier upper body within supplied overall envelope', -170, -80, 1555, 340, 190, 375, 'purifierBody');
+  box(appliance, 'Purifier lower rear body', -170, -10, 1470, 340, 120, 85, 'purifierBody');
+  box(appliance, 'Purifier dispensing recess left cheek', -170, -80, 1470, 125, 70, 85, 'purifierBody');
+  box(appliance, 'Purifier dispensing recess right cheek', 45, -80, 1470, 125, 70, 85, 'purifierBody');
+  box(appliance, 'Purifier front fascia', -150, -83, 1555, 300, 3, 335, 'black');
+  box(appliance, 'Purifier dispensing recess back', -45, -11, 1470, 90, 1, 85, 'black');
+  box(appliance, 'Purifier dispensing neck', -5, -90, 1542, 10, 10, 13, 'metal');
+  const spout = box(appliance, 'Purifier dispensing spout', -5, -110, 1530, 10, 27, 12, 'metal');
+  box(cabinet, 'Provisional purifier mounting plate', 324, 60, 1760, 8, 280, 80, 'metal');
+  for (const d of [90, 312]) {
+    box(cabinet, 'Provisional purifier stand-off ' + d, 285, d, 1800, 47, 20, 20, 'metal');
+  }
+  cabinet.updateWorldMatrix(true, true);
+  box(cabinet, 'Purifier bottom front rail', 18, 20, 1400, 314, 101, 18, 'cabinetInterior');
+  box(cabinet, 'Purifier bottom rear rail', 18, 281, 1400, 314, 101, 18, 'cabinetInterior');
+  routedRectPanel(cabinet, name + ' underside worktop LED',
+    { x: 128, d: 121, y: 1400, w: 204, depth: 160, h: 18 },
+    { x: 169, d: 161, w: 12, depth: 80 },
+    { intensity: 2.5, emitterFractions: [0.5], castShadow: false, distance: 1100, angle: 1.15,
+      target: new THREE.Vector3(180, 930, -480), getOpen: () => true });
+  const target = cabinet.localToWorld(new THREE.Vector3(65, 1450, -201));
+  routedRectPanel(cabinet, name + ' underside opening LED',
+    { x: 18, d: 101, y: 1520, w: 24, depth: 200, h: 18 },
+    { x: 24, d: 121, w: 12, depth: 160 },
+    { intensity: 1.4, emitterFractions: [0.5], castShadow: false, distance: 500, angle: 1.1, target,
+      getOpen: () => true });
+  routedRectPanel(cabinet, name + ' interior LED',
+    { x: 18, d: 20, y: 1982, w: 314, depth: 362, h: 18 },
+    { x: 38, d: 50, w: 274, depth: 12 },
+    { intensity: 1.8, emitterFractions: [0.5], castShadow: false, distance: 750, angle: 1.25, target,
+      getOpen: () => studio.cabinetDoors.some(d => d.pivot === door && d.open) });
+  studio.waterPurifierCabinet = {
+    cabinet, door, appliance, spout, left: 5, width: 350, height: 600, depth: 400,
+    applianceDimensionsMm: [340, 220, 460], installedFootprintMm: [220, 340],
+    orientation: 'upright, quarter-turn in plan',
+    dispensingOpening: { x: 18, d: 121, width: 110, depth: 160, bottom: 1400, top: 1418 },
+    installationConfirmed: false
+  };
 };
