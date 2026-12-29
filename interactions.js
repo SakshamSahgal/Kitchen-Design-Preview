@@ -7,11 +7,16 @@ window.prepareKitchenInteractions = function (studio) {
     studio.invalidateShadows();
     let properties = motions.get(object);
     if (!properties) motions.set(object, properties = new Map());
+    const previous = properties.get(property);
+    if (previous) previous.resolve(false);
     if (immediate) {
       properties.delete(property);
       object[property] = value;
+      return Promise.resolve(true);
     } else {
-      properties.set(property, { start: object[property], end: value, time: performance.now() });
+      return new Promise(resolve => properties.set(property, {
+        start: object[property], end: value, time: performance.now(), resolve
+      }));
     }
   };
   studio.updateAnimations = now => {
@@ -20,7 +25,10 @@ window.prepareKitchenInteractions = function (studio) {
       properties.forEach((motion, property) => {
         const t = Math.min(1, (now - motion.time) / 420);
         object[property] = THREE.MathUtils.lerp(motion.start, motion.end, t * t * (3 - 2 * t));
-        if (t === 1) properties.delete(property);
+        if (t === 1) {
+          properties.delete(property);
+          motion.resolve(true);
+        }
       });
       if (!properties.size) motions.delete(object);
     });

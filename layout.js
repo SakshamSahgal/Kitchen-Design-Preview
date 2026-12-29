@@ -26,7 +26,7 @@ window.buildKitchen = function (studio) {
     cabinet: true
   });
 
-  box(sink, 'Recessed moisture-resistant plinth', x + 70, slabStart + 18, 0, 470, slabLength - 36, 150, 'black');
+  box(sink, 'Recessed moisture-resistant plinth', x + 70, slabStart + 18, 0, 470, slabLength - 18, 150, 'black');
   box(sink, 'Sink cabinet back', x, d, 150, 18, 900, 720, 'cabinetInterior');
   box(sink, 'Sink cabinet end panel 1', x + 18, d, 150, 562, 18, 720, 'cabinetWood');
   box(sink, 'Sink cabinet end panel 2', x + 18, d + 882, 150, 562, 18, 720, 'cabinetWood');
@@ -174,8 +174,9 @@ window.buildKitchen = function (studio) {
   text('INWARD DOOR / 575 CLEAR', doorOffsetX + 320, 2040, 1990, 650);
   window.buildAccessiblePocket(studio);
   window.buildLowerTriangularCabinets(studio);
+  window.populateKitchenDisplays(studio);
   studio.metrics = {
-    stage: '13 - illuminated hob drawers / cutlery organizer / deep utensil storage',
+    stage: '19 - black-framed glazed displays / hood-side cabinets / spice pull-out',
     counterHeightMm: 900,
     counterDepthMm: 620,
     sinkBaseWidthMm: 900,
@@ -201,7 +202,26 @@ window.buildKitchen = function (studio) {
     cookingCounterDepthMm: studio.cookingZone.front - studio.cookingZone.back,
     cookingHobWidthMm: studio.cookingZone.hob.width,
     cookingHobProvisionalCutoutMm: [560, 480],
-    cookingBaseWidthsMm: [300, 600, 450],
+    cookingBaseWidthsMm: [450, 600, 150, 400],
+    preparationCabinetShelfHeightsMm: studio.cookingZone.prepShelves.map(shelf => shelf.height),
+    alcoveDisplayDepthMm: studio.alcoveDisplay.depth,
+    alcoveDisplayWidthsMm: studio.alcoveDisplay.cabinets.map(cabinet => cabinet.width),
+    alcoveDisplayHeightsMm: studio.alcoveDisplay.heights,
+    alcoveMicrowaveInstalled: false,
+    alcoveElectricalInstallationConfirmed: false,
+    hoodSideWallCabinetWidthsMm: studio.upperCabinets.map(cabinet => cabinet.width),
+    hoodSideWallCabinetHeightsMm: studio.upperCabinets.map(cabinet => cabinet.height),
+    upperApplianceModelsConfirmed: false,
+    hoodSideWallCabinetClearancesConfirmed: false,
+    blindCornerBodyWidthMm: studio.cookingZone.blindCorner.bodyWidthMm,
+    blindCornerFrontWidthMm: studio.cookingZone.blindCorner.frontWidthMm,
+    blindCornerStorageType: studio.cookingZone.blindCorner.storageType,
+    blindCornerShelfCount: studio.cookingZone.blindCorner.shelves.length,
+    blindCornerShelfLoadRatingConfirmed: studio.cookingZone.blindCorner.shelfLoadRatingConfirmed,
+    bottlePulloutWidthMm: studio.cookingZone.bottlePullout.nominalWidthMm,
+    bottlePulloutExtensionMm: studio.cookingZone.bottlePullout.travel,
+    bottlePulloutBasketCount: studio.cookingZone.bottlePullout.baskets.length,
+    bottlePulloutOperation: 'Independent slim pull-out on the left of the fixed hob',
     hobDrawerNominalFrontHeightsMm: studio.cookingZone.hobDrawers.map(drawer => drawer.nominalHeight),
     hobDrawerExtensionMm: 400,
     provisionalHobDrawerGapMm: studio.cookingZone.hobDrawerGapMm,
@@ -229,8 +249,10 @@ window.buildKitchen = function (studio) {
     plumbingConfirmed: false,
     windowOperationConfirmed: false
   };
-  document.getElementById('subtitle').textContent = 'Step 13: a cutlery drawer and two deep utensil drawers beneath the gas hob. Sink-side cabinetry unchanged.';
+  document.getElementById('subtitle').textContent = 'Rebalanced 250 + 300 mm left uppers; Aquaguard moved to the far right. Geyser removed, hob and chimney unchanged. All cabinets start closed.';
   document.getElementById('aisle').textContent = '1534 mm to back-wall opening';
-  document.getElementById('notes').textContent = 'Only the 600 mm hob base has changed: nominal 140 / 290 / 290 mm drawer fronts, a divided cutlery tray, and two deep utensil drawers on 400 mm runners. Each drawer has recessed sensor lighting. A provisional 50 mm gap below the hob body, an illustrative separator and a 163 mm rear service void reserve space; the selected hob supplier must approve the complete heat-separation, ventilation and gas-connection arrangement before manufacture. Sink, adjacent storage, corner fit and 900 mm joined stone are unchanged. No original walls or openings changed.';
-  studio.setStatus('Hover and click drawers, doors, window or mixer to operate. Try Evening to inspect the cabinet lighting.');
+  document.getElementById('notes').textContent = 'Left of the fixed hob: the 400 mm hinged cabinet now has two 18 mm horizontal shelves, creating three storage levels. Each level has recessed warm lighting controlled by the cabinet door. The adjacent 150 mm bottle pull-out and 22.8 mm wall-fitting scribe are unchanged. On the right, a 450 mm hinged door opens a simple 900 mm blind-corner body: its floor and reinforced fixed shelf continue into the hidden space, without sliding hardware or an internal dividing wall. Recessed lights illuminate both levels and the blind side. The preview coordinates the corner and nearby sink doors; hob drawers can open independently. Deep storage is reach-in, best for infrequently used items; confirm reach, shelf support and load rating with the carpenter. Sink, hob/hood positions, walls and 900 mm joined counter are unchanged. Hob installation still requires supplier approval.';
+  document.getElementById('notes').textContent += ' The shallow side niche now has two 450 mm glazed displays, 250 mm deep, stepping from 2000 to 1700 mm to clear the original overhead structure. All display shelves have recessed lights. A convection microwave is omitted: keeping the 254 mm niche flush does not provide a safe appliance enclosure. The accessible spare power point remains a provisional electrician-installed accessory, not an appliance approval. The triangular shelves now display crockery; the hidden-access cabinet stays clear. Continuous 150 mm skirting connects the cooking bases, wraps around the wall pier and returns into the display recess; cabinet-joint gaps are closed.';
+  document.getElementById('notes').textContent += ' Four opaque upper cabinets fill the run around the unchanged 600 mm hood. Facing the hob, left to right: 250 mm tall storage, 300 mm storage, hood, 450 mm storage, 450 mm Aquaguard enclosure. The narrow 150 mm upper is eliminated without moving the hob, chimney or bases. A 22.8 mm wall scribe finishes the end. All are 400 mm deep with tops at 2000 mm; outer units are 600 mm tall, inner units 300 mm tall for 760 mm clearance above the pan supports. The tall left storage has a horizontal shelf and lighting for both levels. The purifier uses the supplied 340 W x 220 D x 460 H mm envelope; its product details remain generic. No geyser or geyser connections remain. Confirm cabinet-supplier module availability, the actual purifier model, connections, mounting and servicing clearances before manufacture. The purifier enclosure has no fixed shelves; internal lights follow the doors, and centred underside worktop lights remain on with the master switch. Glass display doors are full-overlay satin-black frames over oak carcasses, not black-painted wooden edges. The pull-out contains six clear, white-lidded spice jars. Final hob/hood installation clearances remain manufacturer-confirmation items.';
+  studio.setStatus('Cabinets start closed. Hover and click a front to operate; try Evening to inspect the recessed display lights.');
 };

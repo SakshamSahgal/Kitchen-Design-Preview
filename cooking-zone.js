@@ -57,16 +57,16 @@ window.buildCookingZone = function (studio, {
     200, 220, 2025 - hoodBottom - 70, 'metal');
   box(worktop, 'Hood front controls', hob.x + 210, back + 500, hoodBottom + 14, 180, 3, 10, 'black');
 
-  const makeBase = (left, width, name, drawerBase = false) => {
+  const makeBase = (left, width, name, drawerBase = false, lighting = {}) => {
     const cabinet = module(design, {
       name, size: width + ' mm base / 580 mm carcass / 900 mm finished counter',
       note: drawerBase
         ? '600 mm drawer base: shallow divided cutlery drawer over two deep utensil drawers, with 400 mm runners and recessed sensor lights. A provisional 50 mm hob-body keep-out and rear service void are shown; the hob supplier must approve the separator, ventilation and drawer arrangement before manufacture.'
-        : 'Matching oak cabinet with an empty storage interior, hinged front and recessed warm LED.',
+        : 'Matching oak cabinet with a hinged front and recessed warm LED.',
       bounds: [left, back, 0, width, 1050, baseTop],
       cabinet: true
     });
-    box(cabinet, name + ' recessed plinth', left + 18, back + 18, 0, width - 36, 510, 150, 'black');
+    box(cabinet, name + ' recessed plinth', left, back + 18, 0, width, 510, 150, 'black');
     box(cabinet, name + ' left side', left, back, 150, 18, 580, 720, 'cabinetWood');
     box(cabinet, name + ' right side', left + width - 18, back, 150, 18, 580, 720, 'cabinetWood');
     box(cabinet, name + ' back', left + 18, back, 168, width - 36, 18, 702, 'cabinetInterior');
@@ -79,7 +79,7 @@ window.buildCookingZone = function (studio, {
     studio.routedRectPanel(cabinet, name + ' front rail LED',
       { x: left + 18, d: 565, y: 830, w: width - 36, depth: 20, h: 40 },
       { x: left + 40, d: 570, w: width - 80, depth: 10 },
-      { intensity: 2, emitterFractions: [0.28] });
+      { intensity: 2, emitterFractions: [0.28], ...lighting });
     const doorWidth = width;
     for (let i = 0; i < 1; i++) {
       const pivot = new THREE.Group();
@@ -180,53 +180,160 @@ window.buildCookingZone = function (studio, {
     studio.registerCabinetDrawer(group, 400);
     hobDrawers.push({ group, front, ...spec, travel: 400, boxTopMm: wallTop, boxDepthMm: 400 });
   });
-  const prepBase = makeBase(1505, 450, '450 mm preparation base');
+  const prepBase = makeBase(1655, 400, '400 mm preparation base', false,
+    { castShadow: false, distance: 800, intensity: 3.2, angle: 1.3,
+      target: new THREE.Vector3(1855, 650, -400) });
+  const prepDoorState = studio.cabinetDoors.find(door => door.pivot.parent === prepBase);
+  const prepShelves = [380, 600].map((y, index) => {
+    const shelf = new THREE.Group(), name = 'Preparation shelf ' + (index + 1);
+    shelf.name = name;
+    prepBase.add(shelf);
+    studio.routedRectPanel(shelf, name + ' recessed LED',
+      { x: 1675, d: 25, y, w: 360, depth: 530, h: 18 },
+      { x: 1695, d: 530, w: 320, depth: 12 },
+      { intensity: 2.5, emitterFractions: [0.5], castShadow: false, distance: 800, angle: 1.3,
+        target: new THREE.Vector3(1855, index ? 418 : 188, -380), getOpen: () => prepDoorState.open });
+    for (const x of [1673, 2025]) for (const d of [60, 510]) {
+      box(prepBase, name + ' support ' + x + '-' + d, x, d, y - 6, 12, 20, 6, 'metal');
+    }
+    return { group: shelf, height: y, thickness: 18 };
+  });
+  if (new URLSearchParams(location.search).get('prep') === 'open') {
+    studio.setCabinetDoor(prepDoorState.pivot, true, true);
+  }
+  const blindCorner = window.buildCookingCornerStorage(studio, { sinkFaceX, baseTop });
+  const left = 1505, width = 150, centerX = left + width / 2, basketWidth = width - 60;
   const prepCubby = module(design, {
-    name: '300 mm open preparation cubby',
-    size: '300 mm open base / 580 mm carcass / recessed lighting',
-    note: 'Open pan and tray storage provides a prep landing beside the hob without a door swinging into the sink fronts.',
-    bounds: [605, back, 0, 300, 580, 870], cabinet: true
+    name: '150 mm bottle-and-jar pull-out cabinet',
+    size: '150 mm modular base / 500 mm extension / two 90 x 490 mm baskets',
+    note: 'Slim two-tier pull-out on the left of the hob, beside a 400 mm hinged cabinet. Recessed opening-sensor lights. Basket hardware, load rating and flexible LED wiring need supplier confirmation.',
+    bounds: [left, back, 0, width, 1130, 870], cabinet: true
   });
-  prepCubby.userData.openStorage = true;
-  box(prepCubby, 'Preparation cubby plinth', 623, back + 18, 0, 264, 510, 150, 'black');
-  box(prepCubby, 'Preparation cubby left side', 605, back, 150, 18, 580, 720, 'cabinetWood');
-  box(prepCubby, 'Preparation cubby right side', 887, back, 150, 18, 580, 720, 'cabinetWood');
-  box(prepCubby, 'Preparation cubby back', 623, back, 168, 264, 18, 702, 'cabinetInterior');
-  box(prepCubby, 'Preparation cubby floor', 623, back + 18, 150, 264, 562, 18, 'cabinetInterior');
+  box(prepCubby, 'Preparation cubby plinth', left, back + 18, 0, width, 510, 150, 'black');
+  box(prepCubby, 'Preparation cubby left side', left, back, 150, 18, 580, 720, 'cabinetWood');
+  box(prepCubby, 'Preparation cubby right side', left + width - 18, back, 150, 18, 580, 720, 'cabinetWood');
+  box(prepCubby, 'Preparation cubby back', left + 18, back, 168, width - 36, 18, 702, 'cabinetInterior');
+  box(prepCubby, 'Preparation cubby floor', left + 18, back + 18, 150, width - 36, 562, 18, 'cabinetInterior');
   studio.routedRectPanel(prepCubby, 'Preparation cubby recessed LED',
-    { x: 623, d: 565, y: 830, w: 264, depth: 20, h: 40 },
-    { x: 645, d: 570, w: 220, depth: 10 },
+    { x: left + 18, d: 565, y: 830, w: width - 36, depth: 20, h: 40 },
+    { x: left + 40, d: 570, w: width - 80, depth: 10 },
     { intensity: 1.8, emitterFractions: [0.5] });
-  const cornerReturn = module(design, {
-    name: 'Fitted oak corner return',
-    size: '20 mm oak face / matching recessed plinth / removable service infill',
-    note: 'Closes the gap beneath the joined slab without changing either carcass. The sink corner stile provides hinge clearance; the infill face can be removed for servicing.',
-    bounds: [sinkFaceX - 60, 515, 0, 623 - sinkFaceX + 60, 91, baseTop]
+  const pullout = new THREE.Group();
+  pullout.name = '150 mm bottle-and-jar pull-out';
+  prepCubby.add(pullout);
+  box(pullout, 'Bottle pull-out oak front', left + 2, 586, 152, width - 4, 20, 716, 'cabinetWood');
+  box(pullout, 'Bottle pull-out horizontal bronze pull', centerX - 45, 606, 844, 90, 10, 8, 'cabinetHardware');
+  box(prepCubby, 'Bottle pull-out fixed 500 mm runner', centerX - 20, 85, 170, 40, 500, 8, 'metal');
+  box(pullout, 'Bottle pull-out moving runner', centerX - 12, 85, 178, 24, 500, 10, 'metal');
+  for (const x of [left + 38, left + width - 42]) {
+    box(pullout, 'Bottle pull-out front frame ' + x, x, 571, 188, 4, 4, 536, 'metal');
+    for (const y of [212, 528, 716]) {
+      box(pullout, 'Bottle pull-out front fixing ' + x + '-' + y, x, 575, y, 4, 11, 6, 'metal');
+    }
+  }
+  materials.pantryBottle = new THREE.MeshPhysicalMaterial({
+    name: 'Olive-green storage bottle', color: 0x647344, roughness: 0.22, clearcoat: 1
   });
-  box(cornerReturn, 'Corner return oak face', sinkFaceX, 586, 150,
-    605 - sinkFaceX, 20, baseTop - 150, 'cabinetWood');
-  box(cornerReturn, 'Corner return cubby edge cap', 605, 585, 150,
-    18, 21, baseTop - 150, 'cabinetWood');
-  box(cornerReturn, 'Corner return continuous plinth', sinkFaceX - 60, 515, 0,
-    623 - sinkFaceX + 60, 18, 150, 'black');
-  const traySlot = module(design, {
-    name: 'Open baking-tray slot and end scribe',
-    size: '100 mm tray slot / 22.8 mm wall fitting allowance',
-    note: 'Narrow open tray storage uses the remaining end space; no extra hinged door in the corner.',
-    bounds: [1955, back, 0, end - 1955, 601, 870]
+  materials.pantryJar = new THREE.MeshPhysicalMaterial({
+    name: 'Clear spice jar', color: 0xe7eeeb, transparent: true, opacity: 0.23,
+    roughness: 0.08, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false
   });
-  box(traySlot, 'Tray slot plinth', 1955, back, 0, end - 1955, 528, 150, 'black');
-  box(traySlot, 'Tray slot left side', 1955, back, 150, 18, 580, 720, 'cabinetWood');
-  box(traySlot, 'Tray slot right side', 2037, back, 150, 18, 580, 720, 'cabinetWood');
-  box(traySlot, 'Tray slot floor', 1973, back, 150, 64, 580, 18, 'cabinetInterior');
-  box(traySlot, 'Tray slot back', 1973, back, 168, 64, 18, 702, 'cabinetInterior');
-  box(traySlot, 'Cooking run end scribe', 2055, 586, 150, end - 2055, 20, 720, 'cabinetWood');
+  materials.spiceLid = new THREE.MeshStandardMaterial({
+    name: 'Ivory spice-jar lids', color: 0xf3eee3, roughness: 0.35
+  });
+  const spices = [
+    { name: 'Turmeric', color: 0xd69b17, fill: 96 },
+    { name: 'Red chilli', color: 0x9e3c22, fill: 82 },
+    { name: 'Cumin', color: 0x8a6540, fill: 104 },
+    { name: 'Coriander', color: 0x9b874b, fill: 75 },
+    { name: 'Black pepper', color: 0x39362d, fill: 92 },
+    { name: 'Salt', color: 0xe7ddd0, fill: 100 }
+  ];
+  spices.forEach((spice, index) => {
+    materials['spice' + index] = new THREE.MeshStandardMaterial({
+      name: spice.name, color: spice.color, roughness: 0.88
+    });
+  });
+  const baskets = [188, 500].map((y, index) => {
+    const name = index ? 'Upper jar basket' : 'Lower bottle basket', floorTop = y + 18;
+    if (index) {
+      studio.routedRectPanel(pullout, 'Pull-out lower basket recessed LED',
+        { x: left + 34, d: 89, y, w: basketWidth - 8, depth: 482, h: 18 },
+        { x: left + 50, d: 530, w: width - 100, depth: 12 },
+        { intensity: 4, emitterFractions: [0.5], castShadow: false,
+          distance: 450, angle: 1.3, target: new THREE.Vector3(centerX, 206, -350) });
+    } else {
+      box(pullout, name + ' oak base', left + 34, 89, y, basketWidth - 8, 482, 18, 'cabinetInterior');
+    }
+    for (const railY of [y + 12, floorTop + 70, floorTop + 142]) {
+      for (const x of [left + 30, left + width - 34]) {
+        box(pullout, name + ' side rail ' + x + '-' + railY, x, 85, railY, 4, 490, 4, 'metal');
+      }
+      for (const d of [85, 571]) {
+        box(pullout, name + ' end rail ' + d + '-' + railY, left + 34, d, railY, basketWidth - 8, 4, 4, 'metal');
+      }
+    }
+    for (const x of [left + 30, left + width - 34]) for (const d of [85, 247, 409, 571]) {
+      box(pullout, name + ' upright ' + x + '-' + d, x, d, floorTop, 4, 4, 142, 'metal');
+    }
+    for (const [jarIndex, d] of (index ? [125, 205, 285, 365, 445, 525] : [170, 330, 490]).entries()) {
+      const x = centerX;
+      if (index) {
+        const filling = cylinder(pullout, spices[jarIndex].name + ' spice filling',
+          x, d, floorTop + 4, 26, spices[jarIndex].fill, 'spice' + jarIndex);
+        filling.userData.spice = spices[jarIndex].name;
+        const jar = cylinder(pullout, name + ' jar ' + x + '-' + d, x, d, floorTop, 29, 122, 'pantryJar');
+        jar.castShadow = false;
+        cylinder(pullout, name + ' jar lid ' + x + '-' + d, x, d, floorTop + 122, 30, 12, 'spiceLid');
+        box(pullout, spices[jarIndex].name + ' jar label', x - 12, d + 28, floorTop + 45,
+          24, 1, 24, 'spiceLid');
+      } else {
+        const profile = [[0, 0], [30, 0], [33, 8], [33, 170], [14, 194],
+          [14, 244], [0, 244]].map(([r, h]) => new THREE.Vector2(r, h));
+        const bottle = new THREE.Mesh(new THREE.LatheGeometry(profile, 20), materials.pantryBottle);
+        bottle.name = name + ' bottle ' + x + '-' + d;
+        bottle.position.set(x, floorTop, -d);
+        bottle.castShadow = bottle.receiveShadow = true;
+        pullout.add(bottle);
+        cylinder(pullout, bottle.name + ' cap', x, d, floorTop + 244, 16, 14, 'cabinetHardware');
+      }
+    }
+    return { name, floorY: y, floorTop, width: basketWidth, depth: 490 };
+  });
+  studio.registerCabinetDrawer(pullout, 500);
+  if (new URLSearchParams(location.search).get('pullout') === 'open') {
+    studio.setCabinetDrawer(pullout, true, true);
+  }
+  const bottlePullout = { cabinet: prepCubby, group: pullout, baskets, travel: 500, left, centerX,
+    nominalWidthMm: width, clearCarcassWidthMm: width - 36, hardwareConfirmed: false,
+    spiceJarNames: spices.map(spice => spice.name) };
+  const { cornerReturn } = blindCorner;
+  if (['open', 'extended'].includes(new URLSearchParams(location.search).get('corner'))) {
+    studio.setCabinetDoor(blindCorner.door, true, true);
+  }
+  const endScribe = module(design, {
+    name: 'Cooking run end scribe assembly',
+    size: '22.8 mm wall fitting allowance',
+    note: 'Only the narrow wall-fitting allowance remains; the former 100 mm tray slot is part of the 400 mm hinged cabinet.',
+    bounds: [2055, 586, 150, end - 2055, 20, 720]
+  });
+  box(endScribe, 'Cooking run end scribe', 2055, 586, 150, end - 2055, 20, 720, 'cabinetWood');
+  box(endScribe, 'Cooking run end scribe plinth', 2055, 23, 0, end - 2055, 510, 150, 'black');
+  const wallSkirting = module(design, {
+    name: 'Continuous skirting around the alcove pier',
+    size: '150 mm height / fitted return to the recessed display plinth',
+    note: 'Matching removable base trim continues around the existing wall into the shallow display recess without altering the architecture.',
+    bounds: [2064.8, 533, 0, 58, 424.8, 150]
+  });
+  box(wallSkirting, 'Pier wall skirting', 2064.8, 533, 0, 18, 424.8, 150, 'black');
+  box(wallSkirting, 'Alcove skirting return', 2082.8, 939.8, 0, 40, 18, 150, 'black');
   text('600 mm GAS HOB / JOINED STONE COUNTER', 1110, 350, 1450, 1000);
   dimension(426.8, front, end, front, 930, '900 mm finished height / continuous L counter');
   studio.cookingZone = {
-    worktop, hobBase, prepBase, prepCubby, cornerReturn, traySlot, hob, cutout, height, thickness, back, front, end,
+    worktop, hobBase, prepBase, prepShelves, prepCubby, cornerReturn, endScribe, wallSkirting,
+    hob, cutout, height, thickness, back, front, end,
     sinkFrontX, sinkSlabStartD, hoodBottom, panSupportTop: height + 40,
-    hoodClearanceMm: 750, wallFittingGapMm: 5, hobDrawers,
+    hoodClearanceMm: 750, wallFittingGapMm: 5, hobDrawers, bottlePullout, blindCorner,
     hobDrawerGapMm: 842 - hobDrawers[0].boxTopMm, hobDrawerArrangementConfirmed: false,
     drawerRearServiceVoidMm: 186 - back - 18
   };
