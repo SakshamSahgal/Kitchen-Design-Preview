@@ -350,7 +350,131 @@ window.populateKitchenDisplays = function (studio) {
   const end = studio.upperCabinets[0];
   box(end.cabinet, 'Upper-run 22.8 mm wall fitting scribe', -22.8, 0, end.bottom, 22.8, 18, end.height, 'cabinetWood');
   window.buildSidewaysPurifierCabinet(studio);
-  if (studio.cookingZone) window.buildHoodDuct(studio);
+  if (studio.cookingZone) {
+    window.buildHoodDuct(studio);
+    window.buildMicrowaveShelf(studio);
+  }
+};
+
+window.buildMicrowaveShelf = function (studio) {
+  const { box, module, materials, routedRectPanel } = studio;
+  const left = 1555, bottom = 1260, shelfTop = 1278;
+  const cabinet = module(studio.upperGroup, {
+    name: '500 mm open microwave shelf / far-left end',
+    size: '500 W x 450 D x 18 mm open shelf / generic compact 20 L solo microwave',
+    note: 'User-approved spatial concept only, NOT an approved microwave installation. The generic 450 W x 370 D x 260 H mm envelope includes the handle and feet, not a selected product. Both sides and front are open; no enclosing back or door. Measured gaps are 162 mm above, 115 mm behind the body and about 58 mm to the side wall. Shelf and appliance are only 50 / 70 mm beyond the hob footprint; gas-hob heat separation is NOT approved. Some countertop microwave manuals explicitly prohibit cupboard installation and proximity to a cooker. Select an appliance and obtain supplier approval before fabrication, or omit the oven. Brackets, shelf strength, anchoring and earthed power supply also require approval.',
+    bounds: [left, 5, 1110, 500, 850, 590]
+  });
+  routedRectPanel(cabinet, 'Microwave shelf underside task LED',
+    { x: left, d: 25, y: bottom, w: 500, depth: 450, h: 18 },
+    { x: left + 20, d: 244, w: 460, depth: 12 },
+    { intensity: 2.5, emitterFractions: [0.5], castShadow: false,
+      distance: 850, angle: 1.15, target: new THREE.Vector3(1805, 930, -480), getOpen: () => true });
+  for (const x of [1605, 2005]) {
+    box(cabinet, 'Provisional microwave bracket wall plate ' + x, x - 12, 5, 1110, 24, 20, 150, 'metal');
+    box(cabinet, 'Provisional microwave bracket support arm ' + x, x - 9, 25, 1248, 18, 420, 12, 'metal');
+    const a = new THREE.Vector3(x, 1130, -30), b = new THREE.Vector3(x, 1248, -415);
+    const brace = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, a.distanceTo(b), 12), materials.metal);
+    brace.name = 'Provisional microwave bracket diagonal ' + x;
+    brace.position.copy(a).add(b).multiplyScalar(0.5);
+    brace.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    brace.castShadow = brace.receiveShadow = true;
+    brace.userData.exactClearance = true;
+    cabinet.add(brace);
+  }
+  materials.microwaveSteel = new THREE.MeshStandardMaterial({
+    name: 'Microwave brushed steel', color: 0xc3c6c1, metalness: 0.65, roughness: 0.34
+  });
+  materials.microwaveEnamel = new THREE.MeshStandardMaterial({
+    name: 'Microwave cavity enamel', color: 0xe7e5dc, roughness: 0.42
+  });
+  materials.microwaveWindow = new THREE.MeshPhysicalMaterial({
+    name: 'Microwave dark door window', color: 0x1d2b29, roughness: 0.2, metalness: 0.1, clearcoat: 1
+  });
+  materials.microwaveTray = new THREE.MeshPhysicalMaterial({
+    name: 'Microwave turntable glass', color: 0xb7d2ca, roughness: 0.24, metalness: 0.05
+  });
+  const appliance = new THREE.Group();
+  appliance.name = 'Generic compact 20 L solo microwave - not a product specification';
+  cabinet.add(appliance);
+  for (const x of [1595, 1985]) for (const d of [145, 429]) {
+    box(appliance, 'Microwave retained support foot', x, d, shelfTop, 20, 20, 12, 'black');
+  }
+  box(appliance, 'Microwave outer bottom', 1575, 115, 1290, 450, 344, 10, 'microwaveSteel');
+  box(appliance, 'Microwave outer roof', 1575, 115, 1530, 450, 344, 8, 'microwaveSteel');
+  for (const x of [1575, 2017]) {
+    box(appliance, 'Microwave outer side ' + x, x, 115, 1300, 8, 344, 230, 'microwaveSteel');
+  }
+  box(appliance, 'Microwave rear casing', 1583, 115, 1300, 434, 8, 230, 'microwaveSteel');
+  box(appliance, 'Microwave control compartment', 1583, 123, 1300, 72, 336, 230, 'black');
+  box(appliance, 'Microwave control fascia', 1575, 459, 1290, 80, 6, 248, 'microwaveSteel');
+  for (const [y, radius] of [[1450, 17], [1365, 24]]) {
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 8, 24), materials.black);
+    knob.name = 'Microwave illustrative rotary control ' + y;
+    knob.rotation.x = Math.PI / 2;
+    knob.position.set(1615, y, -469);
+    appliance.add(knob);
+    box(appliance, 'Microwave control index ' + y, 1614, 473, y + 5, 2, 0.5, 9, 'metal');
+  }
+  box(appliance, 'Microwave cavity floor', 1679, 159, 1300, 325, 300, 8, 'microwaveEnamel');
+  box(appliance, 'Microwave cavity ceiling', 1679, 159, 1513, 325, 300, 8, 'microwaveEnamel');
+  box(appliance, 'Microwave cavity back', 1679, 151, 1308, 325, 8, 205, 'microwaveEnamel');
+  for (const x of [1671, 2004]) {
+    box(appliance, 'Microwave cavity side ' + x, x, 159, 1308, 8, 300, 205, 'microwaveEnamel');
+  }
+  box(appliance, 'Microwave front upper surround', 1655, 451, 1521, 370, 8, 17, 'microwaveSteel');
+  box(appliance, 'Microwave front lower surround', 1655, 451, 1290, 370, 8, 18, 'microwaveSteel');
+  box(appliance, 'Microwave front control-side surround', 1655, 451, 1308, 24, 8, 213, 'microwaveSteel');
+  box(appliance, 'Microwave front hinge-side surround', 2004, 451, 1308, 21, 8, 213, 'microwaveSteel');
+  studio.cylinder(appliance, 'Microwave 255 mm turntable', 1841.5, 309, 1308, 127.5, 4, 'microwaveTray');
+  for (let i = 0; i < 9; i++) {
+    box(appliance, 'Microwave illustrative rear vent ' + i, 1685 + i * 22, 115, 1435,
+      12, 0.5, 44, 'black');
+  }
+  const door = new THREE.Group();
+  door.name = 'Microwave appliance door hinge';
+  door.position.set(2023, 0, -459);
+  appliance.add(door);
+  box(door, 'Microwave door top frame', -368, 0, 1511, 368, 6, 18, 'black');
+  box(door, 'Microwave door bottom frame', -368, 0, 1299, 368, 6, 18, 'black');
+  for (const x of [-368, -18]) box(door, 'Microwave door side frame ' + x, x, 0, 1317, 18, 6, 194, 'black');
+  box(door, 'Microwave dark viewing pane', -350, 1, 1317, 332, 4, 194, 'microwaveWindow');
+  box(door, 'Microwave vertical door handle', -354, 6, 1355, 10, 20, 115, 'metal');
+  const socket = new THREE.Group();
+  socket.name = 'Accessible microwave switched socket - provisional';
+  cabinet.add(socket);
+  box(socket, 'Microwave earthed switched socket faceplate', 1890, 5, 1120, 90, 8, 90, 'socketWhite');
+  box(socket, 'Microwave socket switch', 1898, 13, 1170, 16, 3, 26, 'socketWhite');
+  box(socket, 'Microwave inserted power plug', 1930, 13, 1150, 30, 24, 38, 'black');
+  const cablePath = new THREE.CurvePath(), cablePoints = [
+    [1985, 1315, -115], [1985, 1315, -15], [1945, 1315, -15],
+    [1945, 1138, -15], [1945, 1138, -37], [1945, 1150, -37]
+  ].map(p => new THREE.Vector3(...p));
+  for (let i = 1; i < cablePoints.length; i++) cablePath.add(new THREE.LineCurve3(cablePoints[i - 1], cablePoints[i]));
+  const cord = new THREE.Mesh(new THREE.TubeGeometry(cablePath, 64, 2.5, 8, false), materials.black);
+  cord.name = 'Microwave cord through open rear service gap - provisional';
+  cord.castShadow = cord.receiveShadow = true;
+  cord.userData.exactClearance = true;
+  cabinet.add(cord);
+  let open = false;
+  const action = studio.registerAction(door, {
+    id: 'microwave', label: 'Microwave door',
+    note: 'Illustrative appliance only; installation and gas-hob separation are unapproved.',
+    getOpen: () => open,
+    setOpen: (value, immediate = false) => {
+      open = value;
+      studio.moveTo(door.rotation, 'y', open ? -Math.PI / 2 : 0, immediate);
+    }
+  });
+  studio.microwaveShelf = {
+    cabinet, appliance, door, action, socket, cord,
+    left, width: 500, depth: 450, bottom, shelfTop,
+    applianceDimensionsMm: [450, 370, 260], cavityDimensionsMm: [325, 300, 205],
+    topGapMm: 1700 - 1538, rearGapMm: 115, sideWallGapMm: 2082.8 - 2025,
+    shelfHobGapMm: left - 1505, applianceHobGapMm: 1575 - 1505,
+    productSelected: false, installationConfirmed: false, ventilationConfirmed: false,
+    hobSeparationConfirmed: false, bracketLoadRatingConfirmed: false, electricalInstallationConfirmed: false
+  };
 };
 
 window.hoodDuctHeightAt = function (studio, x) {
@@ -398,21 +522,22 @@ window.buildSidewaysPurifierCabinet = function (studio) {
   const name = '350 mm sideways Aquaguard enclosure';
   const cabinet = module(studio.upperGroup, {
     name, size: '350 x 720 x 400 mm / separate overhead chimney duct chase',
-    note: '720 mm enclosure with the supplied upright, sideways 340 W x 220 D x 460 H mm appliance lowered 120 mm. The lower opaque service door hinges away from the exhaust; removable split upper covers give full-height appliance and duct access. A divider separates the purifier from the duct, with a dry side gap for the power cable. Drinking-water access remains only through the 110 x 160 mm underside opening. Verify appliance servicing, heat separation, fixings, full-water load and all installation requirements before manufacture.',
+    note: '720 mm enclosure with the supplied upright, sideways 340 W x 220 D x 460 H mm appliance lowered 120 mm. One full-height opaque service door gives access to the purifier and duct without a horizontal seam. The wall-side hinge has a proposed 86-degree opening restrictor to clear the wall and adjacent upper door. A divider separates the purifier from the duct, with a dry side gap for the power cable. Drinking-water access remains only through the 110 x 160 mm underside opening. Verify hinge hardware, appliance servicing, heat separation, fixings, full-water load and all installation requirements before manufacture.',
     bounds: [5, 5, 1280, 350, 400, 720], cabinet: true
   });
   cabinet.position.set(355, 0, -405);
   cabinet.rotation.y = Math.PI;
-  box(cabinet, name + ' right side', 332, 20, 1280, 18, 380, 720, 'cabinetWood');
+  window.addHoodDuctSide(studio, cabinet, name + ' right side', 332, 1280, 720);
   box(cabinet, name + ' back', 18, 382, 1298, 314, 18, 684, 'cabinetInterior');
   window.addHoodDuctSide(studio, cabinet, name + ' left side', 0, 1280, 720);
 
   const door = new THREE.Group();
   door.name = 'Aquaguard front service door hinge';
+  door.position.x = 350;
   cabinet.add(door);
-  box(door, 'Aquaguard opaque front service door', 2, 0, 1282, 346, 18, 416, 'cabinetWood');
-  box(door, 'Aquaguard front service door pull', 329, -10, 1548, 8, 10, 64, 'cabinetHardware');
-  studio.registerCabinetDoor(door, -Math.PI / 2);
+  box(door, 'Aquaguard opaque front service door', -348, 0, 1282, 346, 18, 716, 'cabinetWood');
+  box(door, 'Aquaguard front service door pull', -337, -10, 1548, 8, 10, 64, 'cabinetHardware');
+  studio.registerCabinetDoor(door, 86 * Math.PI / 180);
 
   materials.purifierBody = new THREE.MeshStandardMaterial({ color: 0xf1f2ef, roughness: 0.35 });
   const appliance = new THREE.Group();
@@ -642,20 +767,13 @@ window.buildHoodDuct = function (studio) {
   const cooking = studio.cookingZone, elbow = cooking.hoodElbow;
   arc(elbow.center.toArray(), [elbow.radiusMm, 0, 0], [0, elbow.radiusMm, 0], 0, elbow.endAngle);
   path.add(cooking.hoodDuctApproach);
-  arc([260, 1890, -360], [0, 0, 150], [-150, 0, 0]);
-  straight([110, 1890, -360], [110, 1890, -368]);
-  const angle = Math.acos(2 / 3), dropEndD = 368 + 300 * Math.sin(angle);
-  arc([110, 1740, -368], [0, 150, 0], [0, 0, -150], 0, angle);
-  arc([110, 1940, -dropEndD], [0, -150, 0], [0, 0, 150], angle, 0);
-  straight([110, 1790, -dropEndD], [110, 1790, -600]);
-  arc([-40, 1790, -600], [150, 0, 0], [0, 0, -150]);
-  straight([-40, 1790, -750], [-190, 1790, -750]);
+  straight([260, 1890, -210], [5, 1890, -210]);
 
   const route = module(studio.upperGroup, {
-    name: '150 mm chimney exhaust / cabinet route to proposed window outlet',
+    name: '150 mm chimney exhaust / cabinet route to proposed side-wall outlet',
     size: '150 mm round ribbed aluminium / 160 mm cabinet pass-throughs',
-    note: 'Glen 6001 SS TS ducted planning route, not a working outlet: stops short of the unchanged window. The full 150 mm bore is retained; the first compact elbow has a provisional 80 mm centreline radius and the following run falls gently through individually aligned partition holes. Its roof clearance pocket is real. Exact outlet position/diameter and the compact elbow are NOT manufacturer-verified. The multi-bend route may exceed Glen installation limits and needs supplier redesign/approval for airflow, heat separation and cleaning access. Do not cut glazing or structural walls from this model.',
-    bounds: [-191, 125, 1710, 1473, 705, 290]
+    note: 'Glen 6001 SS TS ducted planning route: retains the cabinet run, then continues straight through both purifier cabinet sides towards the side wall at 1890 mm centre height and 210 mm from the cooking wall. No window bends or exposed window-side pipe remain. Solid pipe stops 5 mm before the existing wall; an orange dashed guide shows the proposed wall penetration, not a cut or working outlet. The full 150 mm bore and provisional 80 mm centreline-radius hood elbow remain. Confirm the exact outlet, compact elbow, heat/cleaning clearances, core/sleeve size, external discharge permission, hidden services and wall structure before any drilling. Original architecture and window are unchanged.',
+    bounds: [5, 125, 1810, 1277, 170, 190]
   });
   const pixels = new Uint8Array(64 * 4 * 4);
   for (let y = 0; y < 4; y++) for (let x = 0; x < 64; x++) {
@@ -727,59 +845,83 @@ window.buildHoodDuct = function (studio) {
   bridge.add(hoodCover);
   box(hoodCover, 'Hood bridge opaque oak front', 2, 0, 1832, 596, 18, 166, 'cabinetWood');
 
-  const purifierCover = new THREE.Group(), p = studio.waterPurifierCabinet;
-  purifierCover.name = 'Aquaguard separate two-piece duct cover';
-  p.cabinet.add(purifierCover);
-  const cy = 1740 + Math.sqrt(150 * 150 - 28 * 28), radius = 84;
-  for (const side of ['left', 'right']) {
-    const shape = new THREE.Shape();
-    if (side === 'left') {
-      shape.moveTo(2, 1700); shape.lineTo(245, 1700); shape.lineTo(245, cy - radius);
-      shape.absarc(245, cy, radius, -Math.PI / 2, -3 * Math.PI / 2, true);
-      shape.lineTo(245, 1998); shape.lineTo(2, 1998);
-    } else {
-      shape.moveTo(245, 1700); shape.lineTo(348, 1700); shape.lineTo(348, 1998);
-      shape.lineTo(245, 1998); shape.lineTo(245, cy + radius);
-      shape.absarc(245, cy, radius, Math.PI / 2, -Math.PI / 2, true);
-    }
-    shape.closePath();
-    const geometry = new THREE.ExtrudeGeometry(shape, { depth: 18, bevelEnabled: false, curveSegments: 24 });
-    const uv = geometry.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 400, uv.getY(i) / 400);
-    const mesh = new THREE.Mesh(geometry, materials.cabinetWood);
-    mesh.name = 'Aquaguard lift-off duct cover ' + side;
-    mesh.position.z = -18;
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.userData.exactClearance = true;
-    purifierCover.add(mesh);
-  }
-  for (const [cover, width, bottom] of [[hoodCover, 600, 1832], [purifierCover, 350, 1700]]) {
-    for (const x of [12, width - 12]) for (const y of [bottom + 12, 1986]) {
-      box(cover, 'Removable duct-cover fixing', x - 2, -1, y - 2, 4, 1, 4, 'cabinetHardware');
-    }
+  for (const x of [12, 588]) for (const y of [1844, 1986]) {
+    box(hoodCover, 'Removable duct-cover fixing', x - 2, -1, y - 2, 4, 1, 4, 'cabinetHardware');
   }
   const markerPoints = Array.from({ length: 64 }, (_, i) => {
     const a = i * Math.PI / 32;
-    return new THREE.Vector3(-239, 1790 + 80 * Math.cos(a), -750 + 80 * Math.sin(a));
+    return new THREE.Vector3(4, 1890 + 80 * Math.cos(a), -210 + 80 * Math.sin(a));
   });
   const marker = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(markerPoints),
     new THREE.LineBasicMaterial({ color: 0xe9a64a }));
-  marker.name = 'PROPOSED chimney outlet only - existing window unchanged';
+  marker.name = 'PROPOSED side-wall core only - existing wall not cut';
   route.add(marker);
-  studio.text('PROPOSED 150 mm OUTLET / WINDOW UNCHANGED', -185, 750, 1620, 500);
+  const wallOpening = new THREE.Vector3(0, 1890, -210), wallExit = new THREE.Vector3(-254, 1890, -210);
+  const guidePoints = [wallOpening, wallExit];
+  for (let i = 0; i < 4; i++) {
+    const offset = new THREE.Vector3(0, 80 * Math.cos(i * Math.PI / 2), 80 * Math.sin(i * Math.PI / 2));
+    guidePoints.push(wallOpening.clone().add(offset), wallExit.clone().add(offset));
+  }
+  const wallGuide = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(guidePoints),
+    new THREE.LineDashedMaterial({ color: 0xe9a64a, dashSize: 10, gapSize: 6,
+      transparent: true, opacity: 0.65, depthTest: false }));
+  wallGuide.name = 'PROPOSED straight wall penetration guide - not installed geometry';
+  wallGuide.computeLineDistances();
+  wallGuide.visible = false;
+  wallGuide.userData.proposalOnly = true;
+  route.add(wallGuide);
+  const exteriorGroup = module(studio.upperGroup, {
+    name: 'PROPOSED exterior chimney outlet / side-wall end',
+    size: '150 mm diameter / 100 mm projection beyond the exterior wall face',
+    note: 'Requested exterior outlet visualization, not an installed or approved vent. The straight cabinet route aligns with this hollow metal stub, projecting 100 mm beyond the wall at X = -254 mm. The concealed wall penetration remains a dashed proposal; the original wall mesh is not drilled. Verify that this face is outdoors, structural and service clearances, distance from the window and property boundaries, weather protection, backdraft control and discharge approval before installation.',
+    bounds: [-354, 130, 1810, 100, 160, 160]
+  });
+  const stubGeometry = new THREE.LatheGeometry([
+    new THREE.Vector2(75, 0), new THREE.Vector2(75, 100),
+    new THREE.Vector2(73, 100), new THREE.Vector2(73, 0)
+  ], 48);
+  stubGeometry.rotateZ(Math.PI / 2);
+  const stubMaterial = new THREE.MeshStandardMaterial({
+    name: 'Proposed smooth metal exhaust outlet', color: 0xb9bec1,
+    metalness: 0.8, roughness: 0.32, side: THREE.DoubleSide
+  });
+  const exteriorStub = new THREE.Mesh(stubGeometry, stubMaterial);
+  exteriorStub.name = 'PROPOSED hollow 150 mm exhaust stub - 100 mm outside wall';
+  exteriorStub.position.copy(wallExit);
+  exteriorStub.castShadow = exteriorStub.receiveShadow = true;
+  exteriorStub.userData.exactClearance = true;
+  exteriorStub.userData.proposalOnly = true;
+  exteriorGroup.add(exteriorStub);
+  const exteriorOutlet = {
+    group: exteriorGroup, mesh: exteriorStub, wallFace: wallExit.clone(),
+    end: wallExit.clone().add(new THREE.Vector3(-100, 0, 0)),
+    diameterMm: 150, projectionMm: 100,
+    installationConfirmed: false, weatherTerminalConfirmed: false, dischargeClearancesConfirmed: false
+  };
+  // Only this explicitly requested stub may occupy its tightly bounded exterior cylinder.
+  exteriorOutlet.containsPoint = (mesh, point) => mesh === exteriorStub &&
+    point.x >= exteriorOutlet.end.x - 0.1 && point.x <= exteriorOutlet.wallFace.x + 0.1 &&
+    Math.hypot(point.y - wallExit.y, point.z - wallExit.z) <= 75.1;
+  const proposedFullPath = new THREE.CurvePath();
+  path.curves.forEach(curve => proposedFullPath.add(curve));
+  proposedFullPath.add(new THREE.LineCurve3(path.getPoint(1), exteriorOutlet.end));
+  studio.text('PROPOSED SIDE-WALL CORE / 150 mm DUCT', 80, 210, 1730, 600);
   studio.hoodDuct = {
-    route, path, pipeMeshes, bridge, hoodCover, purifierCover, marker,
+    route, path, pipeMeshes, bridge, hoodCover, marker, wallGuide,
+    exteriorOutlet, proposedFullPath, proposedFullLengthMm: proposedFullPath.getLength(),
     nominalDiameterMm: 150, partitionOpeningMm: 160, lengthMm: distance,
     firstElbowRadiusMm: elbow.radiusMm, compactElbowConfirmed: false,
-    outlet: new THREE.Vector3(-190, 1790, -750),
-    proposedWindowOpening: new THREE.Vector3(-239, 1790, -750),
+    outlet: new THREE.Vector3(5, 1890, -210),
+    proposedWallOpening: wallOpening, proposedWallExit: wallExit,
+    wallPenetrationProposed: true, wallAltered: false,
     windowAltered: false, installationConfirmed: false, coversOpen: false
   };
   studio.setDuctCoversOpen = open => {
     studio.hoodDuct.coversOpen = open;
-    hoodCover.visible = purifierCover.visible = !open;
+    hoodCover.visible = !open;
+    wallGuide.visible = open;
     const button = document.getElementById('duct-covers-toggle');
-    button.textContent = open ? 'Refit duct access covers' : 'Remove duct access covers';
+    button.textContent = open ? 'Refit hood duct cover' : 'Remove hood duct cover';
     button.setAttribute?.('aria-pressed', String(open));
     studio.invalidateShadows();
   };

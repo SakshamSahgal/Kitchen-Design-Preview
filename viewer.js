@@ -238,15 +238,19 @@
         plan: { eye: [1000, 6200, -1000], target: [1000, 0, -1001] },
         inside: { eye: [580, 1510, -2080], target: [1120, 1150, -360] },
         sink: { eye: [1300, 1730, -1550], target: [100, 950, -1016] },
+        'window-light': { eye: [1450, 1450, -1280], target: [-15, 1370, -1003], fov: 56 },
         cooking: { eye: [1900, 1650, -1800], target: [980, 1030, -360], fov: 66 },
         prep: { eye: [1300, 950, -1450], target: [1855, 480, -320], fov: 44 },
+        microwave: { eye: [1700, 1430, -1450], target: [1805, 1395, -250], fov: 48 },
         alcove: { eye: [500, 1350, -1350], target: [2170, 1070, -1435], fov: 70 },
         vegetables: { eye: [1150, 1000, -1400], target: [2170, 500, -1435], fov: 60 },
         uppers: { eye: [1350, 1600, -1800], target: [1350, 1500, -250], fov: 75 },
         purifier: { eye: [450, 980, -450], target: [285, 1358, -204], fov: 70 },
+        'purifier-front': { eye: [650, 1640, -1300], target: [180, 1640, -390], fov: 48 },
         services: { eye: [950, 1570, -1450], target: [140, 1430, -430], fov: 66 },
         connections: { eye: [300, 1850, -1100], target: [175, 1735, -185], fov: 55 },
-        duct: { eye: [1150, 1740, -1550], target: [580, 1740, -310], fov: 67 },
+        duct: { eye: [650, 1740, -1600], target: [650, 1810, -210], fov: 67 },
+        exhaust: { eye: [-1250, 2200, -700], target: [-254, 1760, -300], fov: 55 },
         corner: { eye: [1200, 1100, -1300], target: [520, 500, -620], fov: 48 },
         storage: { eye: [1300, 1250, -500], target: [1260, 600, -2430] },
         pocket: { eye: [1450, 675, -2430], target: [2030, 675, -2500], fov: 75 }
@@ -429,6 +433,7 @@
           const inRoom = p.y >= -0.1 && p.y <= 2032.1 && p.x <= 2336.9 &&
             p.x >= minX && p.z <= 0.1 && p.z >= -2159.1;
           if (inRoom) return true;
+          if (studio.hoodDuct?.exteriorOutlet?.containsPoint(object, p)) return true;
           if (!owner || owner.userData.module.zone !== 'understairs') return false;
           const roof = p.x <= 1778 ? 355.6 + 0.875 * (p.x - 762) : 1244.6;
           return p.y >= 101.5 && p.y <= roof + 0.1 && p.x >= 761.9 && p.x <= 2209.9 &&

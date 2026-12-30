@@ -54,13 +54,15 @@ window.prepareCabinetStyle = function (studio) {
     studio.invalidateShadows();
     studio.cabinetsOpen = studio.cabinetDoors.some(door => door.open) ||
       studio.cabinetDrawers.some(drawer => drawer.open);
-    studio.cabinetLighting.forEach(({ parent, strip, lights, getOpen }) => {
-      const on = studio.cabinetLightingEnabled &&
+    studio.cabinetLighting.forEach(({ parent, strip, lights, getOpen, getLevel, onMaterial, emissiveIntensity }) => {
+      const level = getLevel ? getLevel() : 1;
+      const on = studio.cabinetLightingEnabled && level > 0 &&
         (getOpen ? getOpen() : parent.userData.glazedDisplay || parent.userData.openStorage || parent.userData.drawerOpen ||
           studio.cabinetDoors.some(door => door.pivot.parent === parent && door.open) ||
           studio.cabinetDrawers.some(drawer => drawer.group.parent === parent && drawer.open));
-      lights.forEach(light => { light.intensity = on ? light.userData.onIntensity : 0; });
-      strip.material = on ? materials.ledWarm : materials.ledOff;
+      lights.forEach(light => { light.intensity = on ? light.userData.onIntensity * level : 0; });
+      if (getLevel) onMaterial.emissiveIntensity = emissiveIntensity * level;
+      strip.material = on ? onMaterial : materials.ledOff;
     });
     const button = document.getElementById('cabinets-toggle');
     if (button) button.textContent = studio.cabinetsOpen ? 'Close cabinets / drawers' : 'Open cabinets / drawers';
@@ -198,7 +200,9 @@ window.prepareCabinetStyle = function (studio) {
       return light;
     });
     studio.cabinetLighting.push({ parent, channel, strip, light: lights[0], lights, surface,
-      getOpen: lighting.getOpen, recessedDepthMm: 6 });
+      getOpen: lighting.getOpen, getLevel: lighting.getLevel,
+      onMaterial: strip.material, emissiveIntensity: strip.material.emissiveIntensity,
+      recessedDepthMm: lighting.recessedDepthMm ?? 6 });
     studio.syncCabinetLighting();
   };
   studio.routedRectPanel = (parent, name, p, g, lighting = {}) => {

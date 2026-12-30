@@ -51,12 +51,16 @@
       <button data-view="vegetables">Vegetable baskets</button>
       <button data-view="prep">Shelved base</button>
       <button data-view="uppers">Hood / appliance cabinets</button>
+      <button data-view="microwave">Microwave shelf</button>
+      <button data-view="window-light">Window lighting</button>
       <button data-view="purifier">Aquaguard / outlet</button>
+      <button data-view="purifier-front">Aquaguard / full-height door</button>
       <button data-view="services">Aquaguard / services</button>
       <button data-view="connections">Aquaguard / plug &amp; inlet</button>
       <button data-view="duct">Chimney / duct route</button>
+      <button data-view="exhaust">Exterior exhaust end</button>
     </div>
-    <button id="duct-covers-toggle" style="width:100%;margin-bottom:8px" aria-pressed="false">Remove duct access covers</button>
+    <button id="duct-covers-toggle" style="width:100%;margin-bottom:8px" aria-pressed="false">Remove hood duct cover</button>
     <label><input id="cutaway" type="checkbox" checked> Hide ceiling (keep walls)</label>
     <label><input id="uppers" type="checkbox" checked> Wall storage and appliances</label>
     <label><input id="labels" type="checkbox" checked> Labels and dimensions</label>
@@ -66,7 +70,9 @@
       <option value="daylight">Daylight + warm cabinet lighting</option>
       <option value="evening" selected>Evening / cabinet lighting</option>
     </select>
-    <label><input id="cabinet-lights" type="checkbox" checked> Cabinet lights (display / opening sensors)</label>
+    <label><input id="cabinet-lights" type="checkbox" checked> Lighting master (cabinet + window LEDs)</label>
+    <label for="window-light-level">Window light <output id="window-light-output" for="window-light-level">70%</output></label>
+    <input id="window-light-level" type="range" min="0" max="100" step="5" value="70" style="width:100%">
     <button id="window-toggle" style="width:100%;margin-top:7px">Open sliding window</button>
     <button id="faucet-toggle" style="width:100%;margin-top:7px" aria-pressed="false">Turn faucet on</button>
     <div class="rule"></div>

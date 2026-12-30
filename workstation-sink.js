@@ -187,3 +187,57 @@ window.createWorkstationSink = function (studio) {
     cutout: { length: length - 26, frontToBack: depth - 26, provisional: true }
   };
 };
+
+window.buildWindowHeadLight = function (studio) {
+  const { box, module, materials } = studio;
+  studio.slidingWindow.head.updateWorldMatrix(true, false);
+  const head = new THREE.Box3().setFromObject(studio.slidingWindow.head);
+  const start = -head.max.z, length = head.max.z - head.min.z, soffit = head.max.y;
+  const group = module(studio.design, {
+    name: 'Concealed window-head linear LED',
+    size: Math.round(length) + ' mm long / 38 x 24 mm surface-mounted shielded profile',
+    note: 'One continuous warm 3000K opal diffuser beneath the fixed window head, aimed down and into the sink area. A room-side anti-glare lip conceals the source at normal standing eye level. The profile is surface-mounted inside the existing reveal, not recessed into the structural head, and is separate from the sliding frame and sashes. Proposed specification: dimmable 24 V SELV, CRI 90+, sealed splash-resistant strip/profile with sealed ends. A compatible driver needs a dry, accessible location; cable routing, protection, fixings and actual installation require electrician/site approval.',
+    bounds: [-75, start, soffit - 24, 38, length, 24]
+  });
+  const channel = box(group, 'Window LED surface-mounted channel backing',
+    -75, start, soffit - 2, 38, length, 2, 'cabinetFrame');
+  box(group, 'Window LED frame-side channel edge',
+    -75, start, soffit - 14, 2, length, 12, 'cabinetFrame');
+  const baffle = box(group, 'Window LED room-side anti-glare lip',
+    -39, start, soffit - 24, 2, length, 22, 'cabinetFrame');
+  for (const d of [start, start + length - 2]) {
+    box(group, 'Window LED sealed end cap', -73, d, soffit - 24, 34, 2, 22, 'cabinetFrame');
+  }
+  const diffuserMaterial = materials.ledWarm.clone();
+  diffuserMaterial.name = '3000K dimmable window-head opal diffuser';
+  const diffuser = box(group, 'Window LED continuous opal diffuser',
+    -72, start + 3, soffit - 14, 32, length - 6, 2, diffuserMaterial);
+  let level = 0.7;
+  studio.registerRecessedLed(group, 'Window-head linear LED', channel, diffuser,
+    { kind: 'horizontal', y: soffit - 14, mounting: 'surface-mounted inside existing reveal' },
+    1.7, [0.2, 0.5, 0.8], {
+      getOpen: () => true, getLevel: () => level, recessedDepthMm: 0,
+      castShadow: false, distance: 1800, angle: 0.8,
+      target: new THREE.Vector3(230, 903, -(start + length / 2))
+    });
+  const lighting = studio.cabinetLighting.find(entry => entry.strip === diffuser);
+  studio.windowHeadLight = {
+    group, channel, baffle, diffuser, lights: lighting.lights,
+    lengthMm: length, profileSectionMm: [38, 24], colorTemperatureK: 3000,
+    frameSeparationMm: -75 - head.max.x,
+    structureAltered: false, windowAltered: false, installationConfirmed: false,
+    get level() { return level; }
+  };
+  const slider = document.getElementById('window-light-level');
+  const output = document.getElementById('window-light-output');
+  studio.setWindowHeadLightLevel = percent => {
+    if (!Number.isFinite(Number(percent))) return;
+    level = Math.min(100, Math.max(0, Number(percent))) / 100;
+    if (slider) slider.value = String(Math.round(level * 100));
+    if (output) output.textContent = Math.round(level * 100) + '%';
+    if (studio.metrics) studio.metrics.windowHeadLightLevelPercent = Math.round(level * 100);
+    studio.syncCabinetLighting();
+  };
+  if (slider) slider.oninput = event => studio.setWindowHeadLightLevel(event.target.value);
+  studio.setWindowHeadLightLevel(70);
+};
