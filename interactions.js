@@ -9,7 +9,7 @@ window.prepareKitchenInteractions = function (studio) {
     if (!properties) motions.set(object, properties = new Map());
     const previous = properties.get(property);
     if (previous) previous.resolve(false);
-    if (immediate) {
+    if (immediate || Math.abs(object[property] - value) < 0.000001) {
       properties.delete(property);
       object[property] = value;
       return Promise.resolve(true);

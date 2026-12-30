@@ -9,6 +9,7 @@ const cookingSource = await readFile(new URL('../cooking-zone.js', import.meta.u
 const interactionsSource = await readFile(new URL('../interactions.js', import.meta.url), 'utf8');
 const cornerSource = await readFile(new URL('../corner-storage.js', import.meta.url), 'utf8');
 const displaySource = await readFile(new URL('../display-storage.js', import.meta.url), 'utf8');
+const vegetableSource = await readFile(new URL('../vegetable-models.js', import.meta.url), 'utf8');
 
 function fixture(cooking = false, search = '?cabinets=closed') {
   const element = () => ({ style: {}, after() {}, getContext: () => ({
@@ -16,8 +17,8 @@ function fixture(cooking = false, search = '?cabinets=closed') {
   }) });
   const api = {};
   let time = 0;
-  vm.runInNewContext(interactionsSource + '\n' + source + '\n' + cornerSource + '\n' + cookingSource + '\n' + displaySource, {
-    window: api, THREE, URLSearchParams, location: { search },
+  vm.runInNewContext(vegetableSource + '\n' + interactionsSource + '\n' + source + '\n' + cornerSource + '\n' + cookingSource + '\n' + displaySource, {
+    window: api, THREE, URLSearchParams, atob, location: { search },
     performance: { now: () => time },
     document: { createElement: element, getElementById: element, querySelector: element }
   });
@@ -190,6 +191,118 @@ test('alcove display stays inside the shallow niche and below its existing stepp
   k.cabinetLightingEnabled = false;
   k.syncCabinetLighting();
   assert.ok(k.cabinetLighting.every(light => light.light.intensity === 0));
+});
+
+test('six shallow vegetable drawers have oak-framed mesh inserts, textured vegetables and retained glass doors', () => {
+  const k = fixture(), a = k.alcoveDisplay;
+  assert.equal(a.vegetableBasketCount, 6);
+  for (const unit of a.cabinets) {
+    assert.equal(unit.baskets.length, 3);
+    assert.equal(unit.shelfHeights[0], 850);
+    const panes = [];
+    unit.door.traverse(o => { if (o.material === k.materials.cabinetGlass) panes.push(o); });
+    assert.equal(panes.length, 1);
+    const glass = new THREE.Box3().setFromObject(panes[0]);
+    assert.ok(glass.min.y < 180 && glass.max.y > unit.height - 30);
+    const fronts = unit.baskets.map(b => new THREE.Box3().setFromObject(b.frontFrame));
+    assert.ok(Math.abs(fronts[0].min.y - 170) < 0.001 && Math.abs(fronts[2].max.y - 848) < 0.001);
+    for (let i = 0; i < fronts.length; i++) {
+      assert.ok(Math.abs(fronts[i].getSize(new THREE.Vector3()).z - 410) < 0.001);
+      if (i) assert.ok(Math.abs(fronts[i].min.y - fronts[i - 1].max.y - 2) < 0.001,
+        'Drawer fronts must form a continuous stack with only 2 mm operating reveals');
+    }
+    for (const basket of unit.baskets) {
+      const bounds = new THREE.Box3().setFromObject(basket.group);
+      assert.ok(bounds.min.y > 168 && bounds.max.y < 850);
+      assert.ok(bounds.min.x > a.niche.frontX + 18 && bounds.max.x < a.niche.backX - 18);
+      const ray = (x, y) => new THREE.Raycaster(
+        unit.cabinet.localToWorld(new THREE.Vector3(x, y, 0)),
+        new THREE.Vector3(0, 0, -1).transformDirection(unit.cabinet.matrixWorld));
+      assert.equal(ray(207, basket.bottom + 50).intersectObject(basket.mesh).length, 0,
+        'The mesh must have real holes');
+      assert.ok(ray(202.7, basket.bottom + 50).intersectObject(basket.mesh).length > 0);
+      assert.equal(ray(207, basket.bottom + 50).intersectObject(basket.frontFrame, true).length, 0,
+        'The wooden rectangle must not have a solid panel across its mesh insert');
+      const stile = ray(50, basket.bottom + 90).intersectObject(basket.frontFrame, true)[0];
+      assert.equal(stile.object.material, k.materials.cabinetWood);
+      assert.equal(basket.frontFrame.children.length, 4);
+      assert.equal(ray(225, basket.frontBottom + basket.frontHeight - 17)
+        .intersectObject(basket.pull).length, 0, 'Finger grip must be a real opening without projecting into the glass');
+      assert.equal(basket.produce.length, 6);
+      for (const vegetable of basket.produce) {
+        assert.ok(vegetable.geometry.index.count > 6000, 'Use the detailed vegetable model, not a sphere');
+        assert.ok(vegetable.material.map.image.src.startsWith('data:image/'));
+        const bounds = new THREE.Box3().setFromObject(vegetable);
+        assert.ok(bounds.min.y > basket.bottom + 7.4 && bounds.max.y < basket.bottom + 140);
+      }
+    }
+    unit.cabinet.traverse(o => {
+      if (o.userData.crockery) assert.ok(new THREE.Box3().setFromObject(o).min.y >= 868);
+    });
+  }
+  assert.ok(new THREE.Box3().setFromObject(a.powerOutlet).min.y > 850);
+});
+
+test('vegetable baskets clear the open glass, carcass, shelves and neighboring baskets throughout travel', () => {
+  const k = fixture(), meshes = root => {
+    const list = [];
+    root.traverse(o => { if (o.isMesh) list.push(o); });
+    return list;
+  };
+  for (const unit of k.alcoveDisplay.cabinets) {
+    k.setCabinetDoor(unit.door, true, true);
+    k.design.updateMatrixWorld(true);
+    for (const basket of unit.baskets) {
+      const moving = meshes(basket.group), movingSet = new Set(moving);
+      const fixed = meshes(unit.cabinet).filter(o => !movingSet.has(o))
+        .map(mesh => ({ mesh, box: new THREE.Box3().setFromObject(mesh).expandByScalar(-0.15) }));
+      for (let travel = 0; travel <= basket.travel; travel += 15) {
+        basket.group.position.z = travel;
+        k.design.updateMatrixWorld(true);
+        for (const part of moving) {
+          const box = new THREE.Box3().setFromObject(part).expandByScalar(-0.15);
+          for (const obstacle of fixed) assert.ok(!box.intersectsBox(obstacle.box),
+            `${part.name} intersects ${obstacle.mesh.name} at ${travel} mm`);
+        }
+      }
+      basket.group.position.z = 0;
+      k.design.updateMatrixWorld(true);
+    }
+  }
+});
+
+test('glass opens before baskets extend and waits for every basket to retract, including rapid reversals', async () => {
+  const k = fixture(), settle = () => new Promise(resolve => setImmediate(resolve));
+  const unit = k.alcoveDisplay.cabinets[0];
+  k.setCabinetDoors(true);
+  k.advanceAnimations(210);
+  assert.ok(unit.door.rotation.y < 0);
+  assert.ok(unit.baskets.every(b => b.group.position.z === 0));
+  k.advanceAnimations(420);
+  await settle();
+  k.advanceAnimations(840);
+  await settle();
+  assert.ok(k.alcoveDisplay.cabinets.every(c => c.baskets.every(b => b.group.position.z === 180)));
+  k.setCabinetDoors(false);
+  k.advanceAnimations(1050);
+  assert.ok(unit.baskets.every(b => b.group.position.z === 90));
+  assert.equal(unit.door.rotation.y, -Math.PI / 2);
+  k.advanceAnimations(1260);
+  await settle();
+  assert.ok(unit.baskets.every(b => b.group.position.z === 0));
+  assert.equal(unit.door.rotation.y, -Math.PI / 2);
+  k.advanceAnimations(1680);
+  await settle();
+  assert.equal(unit.door.rotation.y, 0);
+  const cancelled = k.setCabinetDrawer(unit.baskets[0].group, true);
+  k.advanceAnimations(1890);
+  k.setCabinetDoor(unit.door, false, true);
+  await settle();
+  k.advanceAnimations(2310);
+  await settle();
+  assert.equal(await cancelled, false);
+  assert.equal(unit.door.rotation.y, 0);
+  assert.ok(unit.baskets.every(b => b.group.position.z === 0));
 });
 
 test('only the first two cabinets have shelves, fitted below the slope and clear of the backs', () => {

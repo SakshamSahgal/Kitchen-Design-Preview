@@ -23,3 +23,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+Textured vegetable geometry and diffuse skins
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+Sources:
+https://mint.gg/free-3d-models/golden-yellow-onion
+https://mint.gg/free-3d-models/red-skin-sweet-potato
+https://mint.gg/free-3d-models/ginger-root
+
+These public-domain models are packed into vegetable-models.js by
+scripts/prepare-vegetables.mjs. Geometry is scaled and reoriented for the
+kitchen; only diffuse textures are retained to respect WebGL sampler limits.

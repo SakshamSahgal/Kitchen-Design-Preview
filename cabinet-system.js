@@ -67,6 +67,7 @@ window.prepareCabinetStyle = function (studio) {
     if (studio.metrics) studio.metrics.cabinetDoorsOpen = studio.cabinetsOpen;
   };
   const setFrontOpen = (front, open, immediate) => {
+    if (!immediate && front.open === open && front.transition) return front.transition;
     const generation = front.generation = (front.generation || 0) + 1;
     front.open = open;
     if (front.group) front.group.userData.drawerOpen = open;
@@ -75,12 +76,18 @@ window.prepareCabinetStyle = function (studio) {
       .map(pair => pair.find(item => item !== front))
       .filter(peer => peer.open || Math.abs(peer.motion.object[peer.motion.property]) > 0.001) : [];
     const closures = peers.map(peer => peer.setOpen(false, immediate));
+    if (open && front.beforeOpen) closures.push(front.beforeOpen(immediate));
     if (!open && front.beforeClose) closures.push(front.beforeClose(immediate));
     studio.syncCabinetLighting();
     const move = () => front.generation === generation
       ? studio.moveTo(front.motion.object, front.motion.property, open ? front.motion.value : 0, immediate)
       : false;
-    return closures.length && !immediate ? Promise.all(closures).then(move) : move();
+    const transition = closures.length && !immediate ? Promise.all(closures).then(move) : move();
+    front.transition = transition;
+    Promise.resolve(transition).then(() => {
+      if (front.transition === transition) front.transition = null;
+    });
+    return transition;
   };
   studio.registerCabinetInterlock = (first, second) => {
     const fronts = [...studio.cabinetDoors, ...studio.cabinetDrawers];
@@ -125,9 +132,9 @@ window.prepareCabinetStyle = function (studio) {
     if (!drawer) return;
     return setFrontOpen(drawer, open, immediate);
   };
-  studio.registerCabinetDrawer = (group, travel) => {
+  studio.registerCabinetDrawer = (group, travel, direction = -1) => {
     const drawer = { group, travel, open: initiallyOpen,
-      motion: { object: group.position, property: 'z', value: -travel },
+      motion: { object: group.position, property: 'z', value: direction * travel },
       setOpen: (open, immediate) => studio.setCabinetDrawer(group, open, immediate) };
     studio.cabinetDrawers.push(drawer);
     group.position.z = initiallyOpen ? -travel : 0;

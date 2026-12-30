@@ -48,18 +48,19 @@
       <button data-view="storage">Storage access</button>
       <button data-view="pocket">Inside pocket</button>
       <button data-view="alcove">Glass alcove display</button>
+      <button data-view="vegetables">Vegetable baskets</button>
       <button data-view="prep">Shelved base</button>
       <button data-view="uppers">Hood / appliance cabinets</button>
       <button data-view="purifier">Aquaguard / outlet</button>
     </div>
-    <label><input id="cutaway" type="checkbox" checked> Cutaway existing walls / ceiling</label>
+    <label><input id="cutaway" type="checkbox" checked> Hide ceiling (keep walls)</label>
     <label><input id="uppers" type="checkbox" checked> Wall storage and appliances</label>
     <label><input id="labels" type="checkbox" checked> Labels and dimensions</label>
     <label><input id="clearance" type="checkbox" checked> Entrance / working clearance</label>
     <h2>Lighting and fittings</h2>
     <select id="lighting-mode" aria-label="Lighting mode">
       <option value="daylight">Daylight + warm cabinet lighting</option>
-      <option value="evening">Evening / cabinet lighting</option>
+      <option value="evening" selected>Evening / cabinet lighting</option>
     </select>
     <label><input id="cabinet-lights" type="checkbox" checked> Cabinet lights (display / opening sensors)</label>
     <button id="window-toggle" style="width:100%;margin-top:7px">Open sliding window</button>
@@ -89,6 +90,7 @@
   <script src="cabinet-system.js"></script>
   <script src="corner-storage.js"></script>
   <script src="cooking-zone.js"></script>
+  <script src="vegetable-models.js"></script>
   <script src="display-storage.js"></script>
   <script src="layout.js"></script>
   <script src="viewer.js"></script>

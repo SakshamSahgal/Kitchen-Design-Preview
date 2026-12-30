@@ -68,27 +68,36 @@
       transform.premultiply(new THREE.Matrix4().makeScale(25.4, 25.4, 25.4));
       transform.premultiply(new THREE.Matrix4().makeTranslation(-41 * 25.4, 0, 28.11 * 25.4));
       geometry.applyMatrix4(transform);
-      const mesh = object.isMesh ?
-        new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0xe7e3da, roughness: 0.92, side: THREE.DoubleSide })) :
-        new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 0x858d83, transparent: true, opacity: 0.3 }));
-      mesh.name = 'Existing ' + (object.name || 'room shell');
-      mesh.castShadow = object.isMesh;
-      mesh.receiveShadow = true;
-      room.add(mesh);
+      const positions = geometry.attributes.position, indices = geometry.index;
+      const count = indices ? indices.count : positions.count, stride = object.isMesh ? 3 : 2;
+      const parts = [[], []];
+      for (let i = 0; i < count; i += stride) {
+        const vertices = Array.from({ length: stride }, (_, j) => indices ? indices.getX(i + j) : i + j);
+        const heights = vertices.map(index => positions.getY(index));
+        const ceiling = Math.min(...heights) >= 2005 && Math.max(...heights) - Math.min(...heights) < 0.01;
+        parts[Number(ceiling)].push(...vertices);
+      }
+      parts.forEach((part, ceiling) => {
+        if (!part.length) return;
+        const partGeometry = geometry.clone();
+        partGeometry.clearGroups();
+        partGeometry.setIndex(part);
+        const mesh = object.isMesh ?
+          new THREE.Mesh(partGeometry, new THREE.MeshStandardMaterial({ color: 0xe7e3da, roughness: 0.92, side: THREE.DoubleSide })) :
+          new THREE.LineSegments(partGeometry, new THREE.LineBasicMaterial({ color: 0x858d83, transparent: true, opacity: 0.3 }));
+        mesh.name = 'Existing ' + (object.name || 'room shell') + (ceiling ? ' - ceiling' : '');
+        mesh.userData.ceiling = Boolean(ceiling);
+        mesh.castShadow = object.isMesh;
+        mesh.receiveShadow = true;
+        room.add(mesh);
+      });
     });
     scene.add(room);
-    const architecturePlanes = [
-      new THREE.Plane(new THREE.Vector3(0, -1, 0), 2005),
-      new THREE.Plane(new THREE.Vector3(0, 0, -1), -0.5),
-      new THREE.Plane(new THREE.Vector3(-1, 0, 0), 2300)
-    ];
     function updateCutaway() {
       room.traverse(object => {
-        if (object.material) {
-          object.material.clippingPlanes = $('cutaway').checked ? architecturePlanes : [];
-          object.material.needsUpdate = true;
-        }
+        if (object.userData.ceiling) object.visible = !$('cutaway').checked;
       });
+      renderer.shadowMap.needsUpdate = true;
     }
     updateCutaway();
     const design = new THREE.Group();
@@ -215,7 +224,7 @@
       invalidateShadows();
     }
     $('lighting-mode').onchange = event => setLightingMode(event.target.value);
-    setLightingMode(parameters.get('lighting'));
+    setLightingMode(parameters.get('lighting') || 'evening');
     function pose(name) {
       if (name === 'pocket') studio.setInnerPocketDoor(true, true);
       const poses = {
@@ -226,6 +235,7 @@
         cooking: { eye: [1900, 1650, -1800], target: [980, 1030, -360], fov: 66 },
         prep: { eye: [1300, 950, -1450], target: [1855, 480, -320], fov: 44 },
         alcove: { eye: [500, 1350, -1350], target: [2170, 1070, -1435], fov: 70 },
+        vegetables: { eye: [1150, 1000, -1400], target: [2170, 500, -1435], fov: 60 },
         uppers: { eye: [1350, 1600, -1800], target: [1350, 1500, -250], fov: 75 },
         purifier: { eye: [450, 1100, -450], target: [285, 1478, -204], fov: 70 },
         corner: { eye: [1200, 1100, -1300], target: [520, 500, -620], fov: 48 },

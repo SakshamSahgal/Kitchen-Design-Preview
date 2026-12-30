@@ -11,6 +11,61 @@ window.populateKitchenDisplays = function (studio) {
   materials.socketWhite = new THREE.MeshStandardMaterial({
     name: 'Ivory electrical accessory', color: 0xf3f0e8, roughness: 0.45
   });
+  materials.basketWire = new THREE.MeshStandardMaterial({
+    name: 'Brushed stainless vegetable baskets', color: 0x87908a, metalness: 0.75, roughness: 0.46
+  });
+  const produceModels = {};
+  for (const [kind, model] of Object.entries(window.kitchenVegetableModels)) {
+    const attribute = data => {
+      const bytes = Uint8Array.from(atob(data.data), character => character.charCodeAt(0));
+      const ArrayType = { 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[data.componentType];
+      return new THREE.BufferAttribute(new ArrayType(bytes.buffer), data.itemSize);
+    };
+    const geometry = new THREE.BufferGeometry();
+    for (const name of ['position', 'normal', 'uv']) geometry.setAttribute(name, attribute(model[name]));
+    geometry.setIndex(attribute(model.index));
+    if (kind !== 'Onion') geometry.rotateZ(-Math.PI / 2);
+    geometry.computeBoundingBox();
+    const size = geometry.boundingBox.getSize(new THREE.Vector3());
+    const scale = (kind === 'Onion' ? 75 : 100) / Math.max(size.x, size.y, size.z);
+    geometry.scale(scale, scale, scale);
+    geometry.computeBoundingBox();
+    const center = geometry.boundingBox.getCenter(new THREE.Vector3());
+    geometry.translate(-center.x, -geometry.boundingBox.min.y, -center.z);
+    const image = document.createElement('img'), texture = new THREE.Texture(image);
+    texture.encoding = THREE.sRGBEncoding;
+    texture.flipY = false;
+    texture.anisotropy = 4;
+    image.onload = () => { texture.needsUpdate = true; studio.invalidateShadows(); };
+    image.src = model.texture;
+    // One skin texture leaves room for the scene's fourteen shadow samplers and environment.
+    const material = new THREE.MeshStandardMaterial({
+      name: 'Textured ' + kind + ' skin - CC0', map: texture, roughness: 0.92
+    });
+    materials['produce' + kind] = material;
+    produceModels[kind] = { geometry, material, source: model.source };
+  }
+  const basketWires = (parent, name, bars) => {
+    const unit = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+    const p = unit.attributes.position, n = unit.attributes.normal, positions = [], normals = [];
+    for (const [x, d, y, w, depth, h] of bars) {
+      for (let i = 0; i < p.count; i++) {
+        positions.push(x + (p.getX(i) + 0.5) * w, y + (p.getY(i) + 0.5) * h,
+          -d + (p.getZ(i) - 0.5) * depth);
+        normals.push(n.getX(i), n.getY(i), n.getZ(i));
+      }
+    }
+    unit.dispose();
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    const mesh = new THREE.Mesh(geometry, materials.basketWire);
+    mesh.name = name;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.userData.exactClearance = true;
+    parent.add(mesh);
+    return mesh;
+  };
   const lathe = (parent, name, profile, material, x = 0, y = 0, d = 0) => {
     const mesh = new THREE.Mesh(new THREE.LatheGeometry(
       profile.map(([r, h]) => new THREE.Vector2(r, h)), 32), materials[material]);
@@ -92,7 +147,7 @@ window.populateKitchenDisplays = function (studio) {
     const name = 'Flush alcove glass cabinet ' + (index + 1);
     const cabinet = module(studio.design, {
       name, size: '450 mm width / 250 mm overall depth / ' + height + ' mm fitted height',
-      note: 'Black-framed glazed display with an oak carcass and recessed shelf lighting. Flush with the existing niche; the stepped height clears the unchanged overhead structure. No microwave: the 254 mm recess cannot be specified as a safe convection-microwave enclosure. Electrical accessory is a planning placeholder requiring an electrician.',
+      note: 'Full-height black-framed glass door retained. Three shallow vegetable drawers have rectangular oak fronts with inset mesh, solid stainless sides and a ventilated base, below the 850 mm divider. Textured onions, sweet potatoes and ginger illustrate contents. Open the glass fully before extending a drawer; drawers retract before it closes. Provisional 200 mm runners are limited to 180 mm travel: confirm supplier fit, load, removal and ventilation behind glass. Flush with the unchanged 254 mm niche and stepped overhead structure; no microwave.',
       bounds: [1634, startD, 0, 698.8, 450, height], cabinet: true
     });
     cabinet.position.set(niche.frontX, 0, -endD);
@@ -106,17 +161,20 @@ window.populateKitchenDisplays = function (studio) {
     box(cabinet, name + ' floor', 18, 20, 150, 414, 212, 18, 'cabinetInterior');
     box(cabinet, name + ' fitted side scribe', index ? 452 : -43.3, 20, 150,
       41.3, 18, height - 150, 'cabinetWood');
-    const shelfHeights = index ? [500, 850, 1200, 1550] : [500, 850, 1200];
+    const shelfHeights = index ? [850, 1200, 1550] : [850, 1200];
     let floorY = 168;
     for (const [level, y] of [...shelfHeights, height - 18].entries()) {
       cabinet.updateWorldMatrix(true, false);
-      const target = cabinet.localToWorld(new THREE.Vector3(225, floorY + 110, -225));
+      const target = cabinet.localToWorld(new THREE.Vector3(225, y === 850 ? 500 : floorY + 110, y === 850 ? -130 : -225));
       routedRectPanel(cabinet, name + ' illuminated shelf ' + (level + 1),
         { x: 18, d: 20, y, w: 414, depth: 212, h: 18 },
         { x: 38, d: 48, w: 374, depth: 12 },
-        { intensity: 2, emitterFractions: [0.5], castShadow: false, distance: 650, angle: 1.25, target });
-      dish(cabinet, level % 2 ? 'bowls' : 'plates', 225, 130, floorY, level % 2 ? 64 : 76, level % 2 ? 2 : 5);
-      if (level % 2) dish(cabinet, 'glass', 105, 130, floorY, 24);
+        { intensity: y === 850 ? 2.6 : 2, emitterFractions: y === 850 ? [0.25, 0.75] : [0.5],
+          castShadow: false, distance: y === 850 ? 1000 : 650, angle: 1.25, target });
+      if (floorY >= 850) {
+        dish(cabinet, level % 2 ? 'bowls' : 'plates', 225, 130, floorY, level % 2 ? 64 : 76, level % 2 ? 2 : 5);
+        if (level % 2) dish(cabinet, 'glass', 105, 130, floorY, 24);
+      }
       floorY = y + 18;
     }
     const door = new THREE.Group();
@@ -127,18 +185,114 @@ window.populateKitchenDisplays = function (studio) {
     glazedSlopingDoor(door, leafName, 493.3, 152, () => height - 2);
     door.getObjectByName(leafName + ' bronze pull').position.y = Math.min(1000, height / 2);
     studio.registerCabinetDoor(door, -Math.PI / 2);
-    cabinets.push({ cabinet, door, height, width: 450, depth: 250, startD, endD, shelfHeights });
+    const frontHeight = (850 - 168 - 8) / 3;
+    const baskets = [0, 1, 2].map(level => {
+      const frontBottom = 170 + level * (frontHeight + 2), frontTop = frontBottom + frontHeight;
+      const bottom = frontBottom + 18;
+      const group = new THREE.Group(), basketName = name + ' vegetable basket ' + (level + 1);
+      group.name = basketName;
+      cabinet.add(group);
+      const bars = [];
+      for (let x = 58; x < 398; x += 12) bars.push([x, 26, frontBottom + 32, 1.4, 1.4, frontHeight - 64]);
+      for (let y = frontBottom + 38; y < frontTop - 32; y += 12) bars.push([52, 26, y, 346, 1.4, 1.4]);
+      for (let x = 46; x < 405; x += 14) {
+        bars.push([x, 43, bottom + 6, 1.4, 174, 1.4]);
+      }
+      for (let d = 48; d < 215; d += 14) {
+        bars.push([42, d, bottom + 6, 366, 1.4, 1.4]);
+      }
+      const mesh = basketWires(group, basketName + ' inset front mesh and ventilated base', bars);
+      const frontFrame = new THREE.Group();
+      frontFrame.name = basketName + ' rectangular oak front';
+      group.add(frontFrame);
+      box(frontFrame, basketName + ' oak left stile', 20, 20, frontBottom, 32, 12, frontHeight, 'cabinetWood');
+      box(frontFrame, basketName + ' oak right stile', 398, 20, frontBottom, 32, 12, frontHeight, 'cabinetWood');
+      box(frontFrame, basketName + ' oak bottom rail', 52, 20, frontBottom, 346, 12, 32, 'cabinetWood');
+      const topRail = new THREE.Shape();
+      topRail.moveTo(52, frontTop - 32);
+      topRail.lineTo(398, frontTop - 32);
+      topRail.lineTo(398, frontTop);
+      topRail.lineTo(52, frontTop);
+      topRail.closePath();
+      const grip = new THREE.Path();
+      grip.moveTo(171, frontTop - 26);
+      grip.lineTo(279, frontTop - 26);
+      grip.quadraticCurveTo(285, frontTop - 26, 285, frontTop - 20);
+      grip.lineTo(285, frontTop - 14);
+      grip.quadraticCurveTo(285, frontTop - 8, 279, frontTop - 8);
+      grip.lineTo(171, frontTop - 8);
+      grip.quadraticCurveTo(165, frontTop - 8, 165, frontTop - 14);
+      grip.lineTo(165, frontTop - 20);
+      grip.quadraticCurveTo(165, frontTop - 26, 171, frontTop - 26);
+      topRail.holes.push(grip);
+      const pullGeometry = new THREE.ExtrudeGeometry(topRail, { depth: 12, bevelEnabled: false, curveSegments: 6 });
+      const uv = pullGeometry.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 400, uv.getY(i) / 1000);
+      const pull = new THREE.Mesh(pullGeometry, materials.cabinetWood);
+      pull.name = basketName + ' oak top rail';
+      pull.position.z = -32;
+      pull.castShadow = pull.receiveShadow = true;
+      pull.userData.exactClearance = true;
+      frontFrame.add(pull);
+      for (const x of [40, 408]) box(group, basketName + ' solid stainless side', x, 40,
+        bottom + 6, 2, 180, 140, 'basketWire');
+      box(group, basketName + ' solid stainless back', 42, 218, bottom + 6, 366, 2, 140, 'basketWire');
+      for (const y of [bottom, bottom + 140]) {
+        for (const d of [40, 214]) box(group, basketName + ' rim', 40, d, y, 370, 6, 6, 'basketWire');
+        for (const x of [40, 404]) box(group, basketName + ' side rim', x, 46, y, 6, 168, 6, 'basketWire');
+      }
+      for (const x of [70, 368]) box(group, basketName + ' front mounting angle', x, 30,
+        bottom + 8, 12, 12, 12, 'basketWire');
+      const runners = [];
+      for (const x of [28, 417]) {
+        runners.push(box(cabinet, basketName + ' fixed 200 mm runner', x, 32, bottom + 20, 5, 200, 26, 'metal'));
+        box(group, basketName + ' moving runner', x + (x < 100 ? 6 : -6), 40, bottom + 22, 4, 180, 22, 'metal');
+        for (const d of [60, 190]) {
+          box(cabinet, basketName + ' runner mounting block', x < 100 ? 18 : 422, d,
+            bottom + 20, 10, 20, 26, 'cabinetInterior');
+          box(group, basketName + ' basket mounting tab', x < 100 ? 38 : 408, d,
+            bottom + 24, x < 100 ? 6 : 7, 12, 12, 'basketWire');
+        }
+      }
+      const kind = ['Onion', 'SweetPotato', 'Ginger'][level], model = produceModels[kind], produce = [];
+      for (const x of [115, 225, 335]) for (const d of [88, 170]) {
+        const vegetable = new THREE.Mesh(model.geometry, model.material);
+        vegetable.name = basketName + ' textured ' + kind;
+        vegetable.scale.setScalar(0.9 + ((x + d) % 13) / 100);
+        vegetable.rotation.y = Math.sin(x + d) * 0.12;
+        vegetable.position.set(x, bottom + 7.5, -d);
+        vegetable.userData.vegetable = kind;
+        vegetable.userData.source = model.source;
+        vegetable.castShadow = vegetable.receiveShadow = true;
+        group.add(vegetable);
+        produce.push(vegetable);
+      }
+      studio.registerCabinetDrawer(group, 180, 1);
+      const state = studio.cabinetDrawers.find(drawer => drawer.group === group);
+      state.beforeOpen = immediate => studio.setCabinetDoor(door, true, immediate);
+      return { group, mesh, frontFrame, pull, runners, produce, bottom,
+        frontBottom, frontHeight, width: 370, frontWidth: 410, depth: 180, height: 180, travel: 180 };
+    });
+    const doorState = studio.cabinetDoors.find(item => item.pivot === door);
+    doorState.beforeClose = immediate => Promise.all(baskets.map(basket =>
+      studio.setCabinetDrawer(basket.group, false, immediate)));
+    cabinets.push({ cabinet, door, height, width: 450, depth: 250, startD, endD, shelfHeights, baskets });
   }
   const service = cabinets[0].cabinet;
-  const powerOutlet = box(service, 'Accessible spare power point - provisional', 48, 228, 220, 80, 4, 80, 'socketWhite');
-  for (const [x, y] of [[85, 270], [70, 246], [100, 246]]) {
+  const powerOutlet = box(service, 'Accessible spare power point - provisional', 48, 228, 960, 80, 4, 80, 'socketWhite');
+  for (const [x, y] of [[85, 1010], [70, 986], [100, 986]]) {
     box(service, 'Power-point socket opening ' + x, x, 226, y, 6, 2, 9, 'black');
   }
   studio.alcoveDisplay = {
     cabinets, niche, width: 900, depth: 250, heights: [1700, 2000],
     appliance: null, applianceOmittedReason: 'Flush 254 mm niche is too shallow to specify a convection microwave safely',
-    powerOutlet, electricalInstallationConfirmed: false
+    powerOutlet, electricalInstallationConfirmed: false,
+    vegetableBasketCount: 6, vegetableRunnerInstallationConfirmed: false,
+    vegetableVentilationConfirmed: false
   };
+  if (new URLSearchParams(location.search).get('baskets') === 'open') {
+    cabinets.forEach(unit => unit.baskets.forEach(basket => studio.setCabinetDrawer(basket.group, true, true)));
+  }
   const upperLayout = [
     { left: 1805, width: 250 },
     { left: 1505, width: 300 },
