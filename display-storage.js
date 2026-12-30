@@ -310,8 +310,13 @@ window.populateKitchenDisplays = function (studio) {
     });
     cabinet.position.set(left + width, 0, -405);
     cabinet.rotation.y = Math.PI;
-    box(cabinet, name + ' left side', 0, 20, bottom, 18, 380, height, 'cabinetWood');
-    box(cabinet, name + ' right side', width - 18, 20, bottom, 18, 380, height, 'cabinetWood');
+    if (index >= 2) {
+      window.addHoodDuctSide(studio, cabinet, name + ' left side', 0, bottom, height);
+      window.addHoodDuctSide(studio, cabinet, name + ' right side', width - 18, bottom, height);
+    } else {
+      box(cabinet, name + ' left side', 0, 20, bottom, 18, 380, height, 'cabinetWood');
+      box(cabinet, name + ' right side', width - 18, 20, bottom, 18, 380, height, 'cabinetWood');
+    }
     box(cabinet, name + ' back', 18, 382, bottom + 18, width - 36, 18, height - 36, 'cabinetInterior');
     cabinet.updateWorldMatrix(true, false);
     routedRectPanel(cabinet, name + ' underside worktop LED',
@@ -320,10 +325,15 @@ window.populateKitchenDisplays = function (studio) {
       { intensity: 2.5, emitterFractions: [0.5], castShadow: false, distance: 1100, angle: 1.15,
         target: new THREE.Vector3(left + width / 2, 930, -480), getOpen: () => true });
     const target = cabinet.localToWorld(new THREE.Vector3(width / 2, bottom + 108, -300));
+    const ductRoofPocket = index === 2 && studio.cookingZone;
     routedRectPanel(cabinet, name + ' interior LED',
-      { x: 18, d: 20, y: 1982, w: width - 36, depth: 362, h: 18 },
+      { x: 18, d: 20, y: 1982, w: width - 36, depth: ductRoofPocket ? 90 : 362, h: 18 },
       { x: 38, d: 50, w: width - 76, depth: 12 },
       { intensity: 1.8, emitterFractions: [0.5], castShadow: false, distance: 750, angle: 1.25, target });
+    if (ductRoofPocket) {
+      box(cabinet, name + ' notched roof rear rail', 18, 280, 1982, width - 36, 102, 18, 'cabinetInterior');
+      box(cabinet, name + ' notched roof end', 225, 110, 1982, width - 243, 170, 18, 'cabinetInterior');
+    }
     dish(cabinet, 'plates', width / 2, 160, bottom + 18, 86, 5);
     const door = new THREE.Group();
     door.name = name + ' hinge';
@@ -340,34 +350,74 @@ window.populateKitchenDisplays = function (studio) {
   const end = studio.upperCabinets[0];
   box(end.cabinet, 'Upper-run 22.8 mm wall fitting scribe', -22.8, 0, end.bottom, 22.8, 18, end.height, 'cabinetWood');
   window.buildSidewaysPurifierCabinet(studio);
+  if (studio.cookingZone) window.buildHoodDuct(studio);
+};
+
+window.hoodDuctHeightAt = function (studio, x) {
+  const curve = studio.cookingZone?.hoodDuctApproach.curves[1];
+  if (!curve) return 1890;
+  return curve.getPoint(THREE.MathUtils.clamp((curve.v0.x - x) / (curve.v0.x - curve.v3.x), 0, 1)).y;
+};
+
+window.addHoodDuctSide = function (studio, parent, name, x, bottom, height) {
+  const shape = new THREE.Shape();
+  parent.updateWorldMatrix(true, false);
+  const centerY = window.hoodDuctHeightAt(studio, parent.localToWorld(new THREE.Vector3(x + 9, 0, 0)).x);
+  shape.moveTo(20, bottom);
+  if (centerY - 80 <= bottom + 1) {
+    shape.lineTo(115, bottom); shape.lineTo(115, centerY);
+    shape.absarc(195, centerY, 80, Math.PI, 0, true);
+    shape.lineTo(275, bottom);
+  }
+  shape.lineTo(400, bottom);
+  shape.lineTo(400, bottom + height);
+  shape.lineTo(20, bottom + height);
+  shape.closePath();
+  if (centerY - 80 > bottom + 1) {
+    const hole = new THREE.Path();
+    hole.absarc(195, centerY, 80, 0, Math.PI * 2, true);
+    shape.holes.push(hole);
+  }
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: 18, bevelEnabled: false, curveSegments: 24 });
+  const uv = geometry.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 400, uv.getY(i) / 400);
+  geometry.rotateY(Math.PI / 2);
+  const panel = new THREE.Mesh(geometry, studio.materials.cabinetWood);
+  panel.name = name;
+  panel.position.x = x;
+  panel.castShadow = panel.receiveShadow = true;
+  panel.userData.exactClearance = true;
+  panel.userData.ductOpeningDiameterMm = 160;
+  panel.userData.ductOpeningCenterYmm = centerY;
+  parent.add(panel);
+  return panel;
 };
 
 window.buildSidewaysPurifierCabinet = function (studio) {
   const { box, module, materials, routedRectPanel } = studio;
   const name = '350 mm sideways Aquaguard enclosure';
   const cabinet = module(studio.upperGroup, {
-    name, size: '350 x 600 x 400 mm / upright purifier rotated 90 degrees in plan',
-    note: 'Uses the supplied 340 W x 220 D x 460 H mm overall appliance envelope, upright and turned sideways. The full-height front shutter and both side panels stay closed; a 110 x 160 mm rectangular opening through the horizontal underside gives access directly beneath the tap. Product shape and dispensing recess are generic planning geometry: confirm the selected purifier, tap position, full-water load, structural fixings, connections and filter-removal clearances before manufacture.',
-    bounds: [5, 5, 1400, 350, 400, 600], cabinet: true
+    name, size: '350 x 720 x 400 mm / separate overhead chimney duct chase',
+    note: '720 mm enclosure with the supplied upright, sideways 340 W x 220 D x 460 H mm appliance lowered 120 mm. The lower opaque service door hinges away from the exhaust; removable split upper covers give full-height appliance and duct access. A divider separates the purifier from the duct, with a dry side gap for the power cable. Drinking-water access remains only through the 110 x 160 mm underside opening. Verify appliance servicing, heat separation, fixings, full-water load and all installation requirements before manufacture.',
+    bounds: [5, 5, 1280, 350, 400, 720], cabinet: true
   });
   cabinet.position.set(355, 0, -405);
   cabinet.rotation.y = Math.PI;
-  box(cabinet, name + ' right side', 332, 20, 1400, 18, 380, 600, 'cabinetWood');
-  box(cabinet, name + ' back', 18, 382, 1418, 314, 18, 564, 'cabinetInterior');
-  box(cabinet, name + ' left side', 0, 20, 1400, 18, 380, 600, 'cabinetWood');
+  box(cabinet, name + ' right side', 332, 20, 1280, 18, 380, 720, 'cabinetWood');
+  box(cabinet, name + ' back', 18, 382, 1298, 314, 18, 684, 'cabinetInterior');
+  window.addHoodDuctSide(studio, cabinet, name + ' left side', 0, 1280, 720);
 
   const door = new THREE.Group();
   door.name = 'Aquaguard front service door hinge';
-  door.position.x = 350;
   cabinet.add(door);
-  box(door, 'Aquaguard opaque front service door', -348, 0, 1402, 346, 18, 596, 'cabinetWood');
-  box(door, 'Aquaguard front service door pull', -337, -10, 1818, 8, 10, 64, 'cabinetHardware');
-  studio.registerCabinetDoor(door, Math.PI / 2);
+  box(door, 'Aquaguard opaque front service door', 2, 0, 1282, 346, 18, 416, 'cabinetWood');
+  box(door, 'Aquaguard front service door pull', 329, -10, 1548, 8, 10, 64, 'cabinetHardware');
+  studio.registerCabinetDoor(door, -Math.PI / 2);
 
   materials.purifierBody = new THREE.MeshStandardMaterial({ color: 0xf1f2ef, roughness: 0.35 });
   const appliance = new THREE.Group();
   appliance.name = 'Aquaguard - upright 90 degree plan rotation';
-  appliance.position.set(175, -52, -201);
+  appliance.position.set(175, -172, -201);
   appliance.rotation.y = -Math.PI / 2;
   cabinet.add(appliance);
   box(appliance, 'Purifier upper body within supplied overall envelope', -170, -80, 1555, 340, 190, 375, 'purifierBody');
@@ -378,34 +428,360 @@ window.buildSidewaysPurifierCabinet = function (studio) {
   box(appliance, 'Purifier dispensing recess back', -45, -11, 1470, 90, 1, 85, 'black');
   box(appliance, 'Purifier dispensing neck', -5, -90, 1542, 10, 10, 13, 'metal');
   const spout = box(appliance, 'Purifier dispensing spout', -5, -110, 1530, 10, 27, 12, 'metal');
-  box(cabinet, 'Provisional purifier mounting plate', 324, 60, 1760, 8, 280, 80, 'metal');
+  box(cabinet, 'Provisional purifier mounting plate', 324, 60, 1640, 8, 280, 80, 'metal');
   for (const d of [90, 312]) {
-    box(cabinet, 'Provisional purifier stand-off ' + d, 285, d, 1800, 47, 20, 20, 'metal');
+    box(cabinet, 'Provisional purifier stand-off ' + d, 285, d, 1680, 47, 20, 20, 'metal');
   }
   cabinet.updateWorldMatrix(true, true);
-  box(cabinet, 'Purifier bottom front rail', 18, 20, 1400, 314, 101, 18, 'cabinetInterior');
-  box(cabinet, 'Purifier bottom rear rail', 18, 281, 1400, 314, 101, 18, 'cabinetInterior');
+  box(cabinet, 'Purifier bottom front rail', 18, 20, 1280, 314, 101, 18, 'cabinetInterior');
+  const rearFloor = new THREE.Shape();
+  rearFloor.moveTo(18, 281);
+  rearFloor.lineTo(332, 281);
+  rearFloor.lineTo(332, 382);
+  rearFloor.lineTo(18, 382);
+  rearFloor.closePath();
+  const pipeHole = new THREE.Path();
+  pipeHole.absarc(310, 350, 6.5, 0, Math.PI * 2, true);
+  rearFloor.holes.push(pipeHole);
+  const rearGeometry = new THREE.ExtrudeGeometry(rearFloor, { depth: 18, bevelEnabled: false, curveSegments: 16 });
+  const rearUv = rearGeometry.attributes.uv;
+  for (let i = 0; i < rearUv.count; i++) rearUv.setXY(i, rearUv.getX(i) / 400, rearUv.getY(i) / 400);
+  rearGeometry.rotateX(-Math.PI / 2);
+  const rearPanel = new THREE.Mesh(rearGeometry, materials.cabinetInterior);
+  rearPanel.name = 'Purifier bottom rear rail';
+  rearPanel.position.y = 1280;
+  rearPanel.castShadow = rearPanel.receiveShadow = true;
+  rearPanel.userData.exactClearance = true;
+  cabinet.add(rearPanel);
   routedRectPanel(cabinet, name + ' underside worktop LED',
-    { x: 128, d: 121, y: 1400, w: 204, depth: 160, h: 18 },
+    { x: 128, d: 121, y: 1280, w: 204, depth: 160, h: 18 },
     { x: 169, d: 161, w: 12, depth: 80 },
     { intensity: 2.5, emitterFractions: [0.5], castShadow: false, distance: 1100, angle: 1.15,
       target: new THREE.Vector3(180, 930, -480), getOpen: () => true });
-  const target = cabinet.localToWorld(new THREE.Vector3(65, 1450, -201));
+  const target = cabinet.localToWorld(new THREE.Vector3(65, 1330, -201));
   routedRectPanel(cabinet, name + ' underside opening LED',
-    { x: 18, d: 101, y: 1520, w: 24, depth: 200, h: 18 },
+    { x: 18, d: 101, y: 1400, w: 24, depth: 200, h: 18 },
     { x: 24, d: 121, w: 12, depth: 160 },
     { intensity: 1.4, emitterFractions: [0.5], castShadow: false, distance: 500, angle: 1.1, target,
       getOpen: () => true });
   routedRectPanel(cabinet, name + ' interior LED',
-    { x: 18, d: 20, y: 1982, w: 314, depth: 362, h: 18 },
-    { x: 38, d: 50, w: 274, depth: 12 },
+    { x: 18, d: 20, y: 1775, w: 278, depth: 362, h: 18 },
+    { x: 38, d: 50, w: 238, depth: 12 },
     { intensity: 1.8, emitterFractions: [0.5], castShadow: false, distance: 750, angle: 1.25, target,
       getOpen: () => studio.cabinetDoors.some(d => d.pivot === door && d.open) });
+  box(cabinet, 'Aquaguard duct-chase roof', 18, 20, 1982, 314, 362, 18, 'cabinetInterior');
   studio.waterPurifierCabinet = {
-    cabinet, door, appliance, spout, left: 5, width: 350, height: 600, depth: 400,
+    cabinet, door, appliance, spout, left: 5, width: 350, height: 720, depth: 400,
+    applianceDropMm: 120,
     applianceDimensionsMm: [340, 220, 460], installedFootprintMm: [220, 340],
     orientation: 'upright, quarter-turn in plan',
-    dispensingOpening: { x: 18, d: 121, width: 110, depth: 160, bottom: 1400, top: 1418 },
+    dispensingOpening: { x: 18, d: 121, width: 110, depth: 160, bottom: 1280, top: 1298 },
     installationConfirmed: false
   };
+  window.buildPurifierServices(studio);
+};
+
+window.buildPurifierServices = function (studio) {
+  const { materials, box, module } = studio;
+  const purifier = studio.waterPurifierCabinet, cabinet = purifier.cabinet;
+  materials.purifierFeed = new THREE.MeshStandardMaterial({ name: 'Purifier cold-water feed tube', color: 0x508bb2, roughness: 0.6 });
+  materials.purifierWaste = new THREE.MeshStandardMaterial({ name: 'Purifier reject-water tube', color: 0xeee9da, roughness: 0.62 });
+  materials.purifierSocket = new THREE.MeshStandardMaterial({ name: 'Purifier switched socket and plug', color: 0xf2f0e9, roughness: 0.52 });
+  const tube = (parent, name, coordinates, radius, material, segmented = false) => {
+    const points = coordinates.map(point => new THREE.Vector3(...point)), path = new THREE.CurvePath();
+    let previous = points[0];
+    for (let i = 1; i < points.length - 1; i++) {
+      const corner = points[i];
+      const trim = Math.min(12, corner.distanceTo(points[i - 1]) / 2, corner.distanceTo(points[i + 1]) / 2);
+      const entry = corner.clone().addScaledVector(points[i - 1].clone().sub(corner).normalize(), trim);
+      const exit = corner.clone().addScaledVector(points[i + 1].clone().sub(corner).normalize(), trim);
+      path.add(new THREE.LineCurve3(previous, entry));
+      path.add(new THREE.QuadraticBezierCurve3(entry, corner, exit));
+      previous = exit;
+    }
+    path.add(new THREE.LineCurve3(previous, points.at(-1)));
+    const makeMesh = (curve, segments, partName) => {
+      const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, radius, 12, false), materials[material]);
+      mesh.name = partName;
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.userData.exactClearance = true;
+      return mesh;
+    };
+    if (!segmented) {
+      const mesh = makeMesh(path, points.length * 32, name);
+      parent.add(mesh);
+      return mesh;
+    }
+    // Narrow per-run bounds avoid treating the empty space around the wall recess as pipework.
+    const group = new THREE.Group();
+    group.name = name;
+    group.userData.path = path;
+    path.curves.forEach((curve, index) => {
+      group.add(makeMesh(curve, curve.isLineCurve3 ? 1 : 12, name + ' run ' + (index + 1)));
+    });
+    parent.add(group);
+    return group;
+  };
+  const connector = (parent, name, position, radius, length, axis, material) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 20), materials[material]);
+    mesh.name = name;
+    mesh.position.set(...position);
+    if (axis === 'x') mesh.rotation.z = Math.PI / 2;
+    if (axis === 'z') mesh.rotation.x = Math.PI / 2;
+    mesh.castShadow = mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+  const socket = new THREE.Group();
+  socket.name = 'Aquaguard high-level switched socket and inserted plug - provisional';
+  cabinet.add(socket);
+  box(socket, 'Aquaguard switched socket faceplate', 170, 374, 1900, 120, 8, 70, 'purifierSocket');
+  box(socket, 'Aquaguard socket switch', 181, 372, 1920, 18, 2, 32, 'purifierSocket');
+  box(socket, 'Aquaguard socket switch indicator', 187, 371.5, 1944, 6, 0.5, 3, 'purifierFeed');
+  for (const [x, y] of [[247, 1952], [238, 1934], [256, 1934]]) {
+    box(socket, 'Aquaguard socket pin recess', x, 372, y, 5, 2, 7, 'black');
+  }
+  const plug = box(socket, 'Aquaguard inserted power plug', 234, 350, 1916, 32, 24, 38, 'purifierSocket');
+  const powerConnector = connector(cabinet, 'Aquaguard appliance power connection - provisional',
+    [290, 1590, -340], 5, 10, 'x', 'black');
+  const cord = tube(cabinet, 'Aquaguard power cord in dry side service gap', [
+    [250, 1916, -362], [250, 1900, -362], [310, 1888, -360],
+    [310, 1600, -360], [310, 1590, -340], [295, 1590, -340]
+  ], 2.5, 'black');
+
+  const inlet = new THREE.Group();
+  inlet.name = 'Aquaguard cold-water inlet and accessible isolation valve - provisional';
+  cabinet.add(inlet);
+  connector(inlet, 'Aquaguard inlet wall escutcheon', [55, 1610, -380.5], 15, 3, 'z', 'metal');
+  connector(inlet, 'Aquaguard inlet stub', [55, 1610, -371], 5.5, 16, 'z', 'metal');
+  box(inlet, 'Aquaguard cold-water isolation valve body', 45, 350, 1600, 20, 13, 20, 'metal');
+  connector(inlet, 'Aquaguard isolation-valve spindle', [55, 1624, -356], 5, 8, 'y', 'metal');
+  box(inlet, 'Aquaguard blue isolation-valve lever', 41, 353, 1628, 28, 6, 5, 'purifierFeed');
+  connector(inlet, 'Aquaguard feed take-off', [71.5, 1610, -356], 4.5, 13, 'x', 'purifierFeed');
+  const feedConnector = connector(cabinet, 'Aquaguard appliance feed connection - provisional',
+    [290, 1510, -95], 5, 10, 'x', 'purifierFeed');
+  const feed = tube(cabinet, 'Aquaguard blue inlet tube behind appliance', [
+    [78, 1610, -356], [85, 1610, -356], [85, 1660, -377],
+    [300, 1660, -377], [300, 1510, -95], [295, 1510, -95]
+  ], 3.2, 'purifierFeed');
+  const rejectConnector = connector(cabinet, 'Aquaguard appliance reject-water connection - provisional',
+    [290, 1450, -120], 5, 10, 'x', 'purifierWaste');
+  const exitLocal = new THREE.Vector3(310, 1280, -350);
+  const rejectInternal = tube(cabinet, 'Aquaguard reject-water tube to underside grommet', [
+    [295, 1450, -120], [310, 1450, -120], [310, 1310, -350], exitLocal.toArray()
+  ], 3.2, 'purifierWaste');
+  const grommet = new THREE.Mesh(new THREE.TorusGeometry(5.5, 1.5, 8, 24), materials.black);
+  grommet.name = 'Aquaguard waste-tube underside grommet';
+  grommet.rotation.x = Math.PI / 2;
+  grommet.position.set(310, 1298, -350);
+  cabinet.add(grommet);
+
+  cabinet.updateWorldMatrix(true, false);
+  studio.sinkFixture.group.updateWorldMatrix(true, false);
+  const exitWorld = cabinet.localToWorld(exitLocal.clone());
+  const discharge = studio.sinkFixture.group.localToWorld(studio.sinkFixture.rejectDischargePoint.clone());
+  const floodRimY = studio.sinkFixture.group.localToWorld(new THREE.Vector3()).y;
+  const route = module(studio.upperGroup, {
+    name: 'Aquaguard reject-water route to sink',
+    size: 'Provisional 6.4 mm outside-diameter tube / 50 mm visible air gap',
+    note: 'Assumes an RO model with a reject-water outlet. Separate from drinking water; the tube ends above the open sink bowl, not in standing water or directly in the drain. Confirm appliance connections, discharge requirements, clips and electrical/water separation with the manufacturer, plumber and electrician.',
+    bounds: [-196, 45, 900, 276, 920, 380]
+  });
+  const rejectExternal = tube(route, 'Aquaguard small reject-water tube along wall to sink', [
+    exitWorld.toArray(), [12, 1240, -55], [12, 975, -55], [12, 975, -530],
+    [-190, 975, -530], [-190, 975, discharge.z],
+    [discharge.x, 975, discharge.z], discharge.toArray()
+  ], 3.2, 'purifierWaste', true);
+  for (const [x, y, z] of [[12, 1150, -55], [12, 1050, -55], [12, 975, -300], [-190, 975, -700], [-190, 975, -880]]) {
+    const clip = new THREE.Mesh(new THREE.TorusGeometry(4.5, 1, 8, 16), materials.purifierSocket);
+    clip.name = 'Aquaguard reject-water tube clip';
+    if (y !== 975) clip.rotation.x = Math.PI / 2;
+    clip.position.set(x, y, z);
+    route.add(clip);
+  }
+  connector(route, 'Aquaguard discharge-tube support foot - provisional', [-140, 901.5, discharge.z],
+    8, 3, 'y', 'metal');
+  connector(route, 'Aquaguard discharge-tube support stem', [-140, 939, discharge.z],
+    2, 72, 'y', 'metal');
+  const dischargeClip = new THREE.Mesh(new THREE.TorusGeometry(4.5, 1, 8, 16), materials.purifierSocket);
+  dischargeClip.name = 'Aquaguard supported open discharge above sink';
+  dischargeClip.rotation.y = Math.PI / 2;
+  dischargeClip.position.set(-140, 975, discharge.z);
+  route.add(dischargeClip);
+  purifier.services = {
+    socket, plug, cord, powerConnector, inlet, feed, feedConnector, rejectConnector,
+    rejectInternal, rejectExternal, route, grommet,
+    exitLocal, exitWorld, discharge, floodRimY, airGapMm: discharge.y - floodRimY,
+    tubeOutsideDiameterMm: 6.4, connectionPositionsConfirmed: false,
+    electricalInstallationConfirmed: false, waterInstallationConfirmed: false,
+    rejectOutletAssumed: true
+  };
+};
+
+window.buildHoodDuct = function (studio) {
+  const { box, module, materials } = studio;
+  const path = new THREE.CurvePath();
+  class DuctArc extends THREE.Curve {
+    constructor(center, a, b, start, end) {
+      super();
+      this.center = new THREE.Vector3(...center);
+      this.a = new THREE.Vector3(...a);
+      this.b = new THREE.Vector3(...b);
+      this.start = start;
+      this.end = end;
+    }
+    getPoint(t, target = new THREE.Vector3()) {
+      const angle = THREE.MathUtils.lerp(this.start, this.end, t);
+      return target.copy(this.center).addScaledVector(this.a, Math.cos(angle))
+        .addScaledVector(this.b, Math.sin(angle));
+    }
+  }
+  const arc = (center, a, b, start = 0, end = Math.PI / 2) =>
+    path.add(new DuctArc(center, a, b, start, end));
+  const straight = (a, b) => path.add(new THREE.LineCurve3(new THREE.Vector3(...a), new THREE.Vector3(...b)));
+  const cooking = studio.cookingZone, elbow = cooking.hoodElbow;
+  arc(elbow.center.toArray(), [elbow.radiusMm, 0, 0], [0, elbow.radiusMm, 0], 0, elbow.endAngle);
+  path.add(cooking.hoodDuctApproach);
+  arc([260, 1890, -360], [0, 0, 150], [-150, 0, 0]);
+  straight([110, 1890, -360], [110, 1890, -368]);
+  const angle = Math.acos(2 / 3), dropEndD = 368 + 300 * Math.sin(angle);
+  arc([110, 1740, -368], [0, 150, 0], [0, 0, -150], 0, angle);
+  arc([110, 1940, -dropEndD], [0, -150, 0], [0, 0, 150], angle, 0);
+  straight([110, 1790, -dropEndD], [110, 1790, -600]);
+  arc([-40, 1790, -600], [150, 0, 0], [0, 0, -150]);
+  straight([-40, 1790, -750], [-190, 1790, -750]);
+
+  const route = module(studio.upperGroup, {
+    name: '150 mm chimney exhaust / cabinet route to proposed window outlet',
+    size: '150 mm round ribbed aluminium / 160 mm cabinet pass-throughs',
+    note: 'Glen 6001 SS TS ducted planning route, not a working outlet: stops short of the unchanged window. The full 150 mm bore is retained; the first compact elbow has a provisional 80 mm centreline radius and the following run falls gently through individually aligned partition holes. Its roof clearance pocket is real. Exact outlet position/diameter and the compact elbow are NOT manufacturer-verified. The multi-bend route may exceed Glen installation limits and needs supplier redesign/approval for airflow, heat separation and cleaning access. Do not cut glazing or structural walls from this model.',
+    bounds: [-191, 125, 1710, 1473, 705, 290]
+  });
+  const pixels = new Uint8Array(64 * 4 * 4);
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 64; x++) {
+    const i = (y * 64 + x) * 4, shade = Math.round(128 + 110 * Math.cos(x * Math.PI / 32));
+    pixels[i] = pixels[i + 1] = pixels[i + 2] = shade;
+    pixels[i + 3] = 255;
+  }
+  const ribs = new THREE.DataTexture(pixels, 64, 4, THREE.RGBAFormat);
+  ribs.wrapS = ribs.wrapT = THREE.RepeatWrapping;
+  ribs.magFilter = ribs.minFilter = THREE.LinearFilter;
+  let distance = 0;
+  const pipeMeshes = path.curves.map((curve, index) => {
+    const length = curve.getLength(), texture = ribs.clone();
+    texture.repeat.set(length / 8, 1);
+    texture.offset.x = distance / 8 % 1;
+    texture.needsUpdate = true;
+    const material = new THREE.MeshStandardMaterial({
+      name: 'Ribbed aluminium exhaust duct', color: 0xb9bec1, metalness: 0.8,
+      roughness: 0.32, bumpMap: texture, bumpScale: 1.4
+    });
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, curve.isLineCurve3 ? 1 : 32, 75, 32, false), material);
+    mesh.name = 'Chimney ribbed 150 mm duct run ' + (index + 1);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.userData.exactClearance = true;
+    route.add(mesh);
+    distance += length;
+    return mesh;
+  });
+  for (const x of [600, 450, 300]) {
+    const y = window.hoodDuctHeightAt(studio, x);
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(77, 1.2, 6, 40), materials.metal);
+    strap.name = 'Chimney duct support strap ' + x;
+    strap.rotation.y = Math.PI / 2;
+    strap.position.set(x, y, -210);
+    strap.userData.exactClearance = true;
+    route.add(strap);
+    box(route, 'Chimney duct roof fixing ' + x, x - 8, 207, y + 77, 16, 6, 1982 - y - 77, 'metal');
+  }
+
+  const bridge = module(studio.upperGroup, {
+    name: '600 mm hood bridge / removable duct-access front',
+    size: '600 x 170 x 400 mm service chase / not storage',
+    note: 'Shortened bridge above the 140 mm Glen body retains the 2000 mm front line. Real roof notches in the bridge and first adjoining cabinet accommodate the compact elbow and run beneath the unchanged 2032 mm ceiling. Front/rear mounting rails leave the exhaust sweep open. Lift-off front gives access; no stored contents. The compact elbow, supports, timber/heat clearances and attachment to the hood require supplier approval.',
+    bounds: [905, 5, 1830, 600, 400, 170]
+  });
+  bridge.position.set(1505, 0, -405);
+  bridge.rotation.y = Math.PI;
+  box(bridge, 'Hood bridge left side', 0, 20, 1830, 18, 380, 170, 'cabinetWood');
+  window.addHoodDuctSide(studio, bridge, 'Hood bridge duct exit side', 582, 1830, 170);
+  const roof = new THREE.Shape();
+  roof.moveTo(18, 20); roof.lineTo(582, 20); roof.lineTo(582, 110); roof.lineTo(205, 110);
+  roof.lineTo(205, 280); roof.lineTo(582, 280); roof.lineTo(582, 382); roof.lineTo(18, 382);
+  roof.closePath();
+  const roofGeometry = new THREE.ExtrudeGeometry(roof, { depth: 18, bevelEnabled: false });
+  const roofUv = roofGeometry.attributes.uv;
+  for (let i = 0; i < roofUv.count; i++) roofUv.setXY(i, roofUv.getX(i) / 400, roofUv.getY(i) / 400);
+  roofGeometry.rotateX(-Math.PI / 2);
+  const roofMesh = new THREE.Mesh(roofGeometry, materials.cabinetInterior);
+  roofMesh.name = 'Hood bridge roof with real elbow clearance pocket';
+  roofMesh.position.y = 1982;
+  roofMesh.castShadow = roofMesh.receiveShadow = true;
+  roofMesh.userData.exactClearance = true;
+  bridge.add(roofMesh);
+  box(bridge, 'Hood bridge back', 18, 382, 1848, 564, 18, 134, 'cabinetInterior');
+  box(bridge, 'Hood bridge front mounting rail', 18, 20, 1830, 564, 70, 18, 'cabinetInterior');
+  box(bridge, 'Hood bridge rear mounting rail', 18, 330, 1830, 564, 52, 18, 'cabinetInterior');
+  const hoodCover = new THREE.Group();
+  hoodCover.name = 'Lift-off hood duct cover';
+  bridge.add(hoodCover);
+  box(hoodCover, 'Hood bridge opaque oak front', 2, 0, 1832, 596, 18, 166, 'cabinetWood');
+
+  const purifierCover = new THREE.Group(), p = studio.waterPurifierCabinet;
+  purifierCover.name = 'Aquaguard separate two-piece duct cover';
+  p.cabinet.add(purifierCover);
+  const cy = 1740 + Math.sqrt(150 * 150 - 28 * 28), radius = 84;
+  for (const side of ['left', 'right']) {
+    const shape = new THREE.Shape();
+    if (side === 'left') {
+      shape.moveTo(2, 1700); shape.lineTo(245, 1700); shape.lineTo(245, cy - radius);
+      shape.absarc(245, cy, radius, -Math.PI / 2, -3 * Math.PI / 2, true);
+      shape.lineTo(245, 1998); shape.lineTo(2, 1998);
+    } else {
+      shape.moveTo(245, 1700); shape.lineTo(348, 1700); shape.lineTo(348, 1998);
+      shape.lineTo(245, 1998); shape.lineTo(245, cy + radius);
+      shape.absarc(245, cy, radius, Math.PI / 2, -Math.PI / 2, true);
+    }
+    shape.closePath();
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: 18, bevelEnabled: false, curveSegments: 24 });
+    const uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 400, uv.getY(i) / 400);
+    const mesh = new THREE.Mesh(geometry, materials.cabinetWood);
+    mesh.name = 'Aquaguard lift-off duct cover ' + side;
+    mesh.position.z = -18;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.userData.exactClearance = true;
+    purifierCover.add(mesh);
+  }
+  for (const [cover, width, bottom] of [[hoodCover, 600, 1832], [purifierCover, 350, 1700]]) {
+    for (const x of [12, width - 12]) for (const y of [bottom + 12, 1986]) {
+      box(cover, 'Removable duct-cover fixing', x - 2, -1, y - 2, 4, 1, 4, 'cabinetHardware');
+    }
+  }
+  const markerPoints = Array.from({ length: 64 }, (_, i) => {
+    const a = i * Math.PI / 32;
+    return new THREE.Vector3(-239, 1790 + 80 * Math.cos(a), -750 + 80 * Math.sin(a));
+  });
+  const marker = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(markerPoints),
+    new THREE.LineBasicMaterial({ color: 0xe9a64a }));
+  marker.name = 'PROPOSED chimney outlet only - existing window unchanged';
+  route.add(marker);
+  studio.text('PROPOSED 150 mm OUTLET / WINDOW UNCHANGED', -185, 750, 1620, 500);
+  studio.hoodDuct = {
+    route, path, pipeMeshes, bridge, hoodCover, purifierCover, marker,
+    nominalDiameterMm: 150, partitionOpeningMm: 160, lengthMm: distance,
+    firstElbowRadiusMm: elbow.radiusMm, compactElbowConfirmed: false,
+    outlet: new THREE.Vector3(-190, 1790, -750),
+    proposedWindowOpening: new THREE.Vector3(-239, 1790, -750),
+    windowAltered: false, installationConfirmed: false, coversOpen: false
+  };
+  studio.setDuctCoversOpen = open => {
+    studio.hoodDuct.coversOpen = open;
+    hoodCover.visible = purifierCover.visible = !open;
+    const button = document.getElementById('duct-covers-toggle');
+    button.textContent = open ? 'Refit duct access covers' : 'Remove duct access covers';
+    button.setAttribute?.('aria-pressed', String(open));
+    studio.invalidateShadows();
+  };
+  document.getElementById('duct-covers-toggle').onclick = () => studio.setDuctCoversOpen(!studio.hoodDuct.coversOpen);
 };

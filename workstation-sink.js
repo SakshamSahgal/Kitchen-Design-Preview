@@ -182,6 +182,7 @@ window.createWorkstationSink = function (studio) {
   }));
   return {
     group, body, fittings,
+    rejectDischargePoint: new THREE.Vector3(170, 50, -315),
     dimensions: { length, frontToBack: depth, bodyDepth: height },
     cutout: { length: length - 26, frontToBack: depth - 26, provisional: true }
   };

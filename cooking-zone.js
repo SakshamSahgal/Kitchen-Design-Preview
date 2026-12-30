@@ -11,7 +11,7 @@ window.buildCookingZone = function (studio, {
   const worktop = module(design, {
     name: 'Joined cooking counter / 600 mm gas hob',
     size: '900 mm finished height / 620 mm depth / 30 mm stone / 600 mm hob',
-    note: 'Flush L-shaped joint to the existing sink slab, with matching oak corner infill below. Hob and hood are planning placeholders: manufacturer cutout, gas supply, combustion ventilation and extraction route require professional confirmation.',
+    note: 'Flush L-shaped joint to the existing sink slab, with matching oak corner infill below. Glen 6001 SS TS is shown in ducted mode at its published 600 W x 500 D x 140 H mm body size, 750 mm above the pan supports. Product detailing, outlet position/diameter, compact elbow, installation clearances and extraction performance remain provisional. The gas hob remains a planning placeholder; confirm its cutout, gas supply and combustion ventilation.',
     bounds: [5, back, 830, end - 5, front - back, 1195]
   });
   box(worktop, 'Cooking worktop corner bridge', 5, back, baseTop,
@@ -47,15 +47,38 @@ window.buildCookingZone = function (studio, {
     box(worktop, 'Gas hob knob index ' + (i + 1), x - 1, 527, height + 20, 2, 8, 0.8, 'black');
   });
   const hoodBottom = height + 40 + 750;
-  box(worktop, '600 mm hood canopy', hob.x, back, hoodBottom + 5, 600, 500, 65, 'metal');
-  box(worktop, 'Hood filter underside', hob.x + 25, back + 25, hoodBottom, 550, 450, 5, 'black');
+  const hoodTop = hoodBottom + 140, hoodGroup = new THREE.Group();
+  hoodGroup.name = 'Glen 6001 SS TS - ducted - published body envelope';
+  worktop.add(hoodGroup);
+  box(hoodGroup, 'Glen 6001 SS TS stainless body', hob.x, back, hoodBottom + 5, 600, 500, 135, 'metal');
+  box(hoodGroup, 'Hood filter underside', hob.x + 25, back + 25, hoodBottom, 550, 450, 5, 'black');
   for (let i = 0; i < 12; i++) {
-    box(worktop, 'Hood filter slat ' + i, hob.x + 40 + i * 44, back + 40, hoodBottom,
+    box(hoodGroup, 'Hood filter slat ' + i, hob.x + 40 + i * 44, back + 40, hoodBottom,
       24, 420, 2, 'metal');
   }
-  box(worktop, 'Hood flue placeholder - outlet unconfirmed', hob.x + 200, back + 5, hoodBottom + 70,
-    200, 220, 2025 - hoodBottom - 70, 'metal');
-  box(worktop, 'Hood front controls', hob.x + 210, back + 500, hoodBottom + 14, 180, 3, 10, 'black');
+  box(hoodGroup, 'Glen black touch-control fascia', hob.x + 18, back + 497, hoodBottom + 28,
+    564, 3, 66, 'hobGlass');
+  for (let i = 0; i < 5; i++) {
+    box(hoodGroup, 'Glen touch-control index ' + (i + 1), center - 56 + i * 26,
+      back + 499.5, hoodBottom + 57, 8, 0.5, 2, 'metal');
+  }
+  materials.hoodLamp = new THREE.MeshStandardMaterial({
+    name: 'Warm hood lamp lenses', color: 0xffe6bb, emissive: 0xffd69a, emissiveIntensity: 0.8
+  });
+  for (const x of [hob.x + 80, hob.x + 490]) {
+    box(hoodGroup, 'Hood lamp lens', x, back + 455, hoodBottom, 30, 20, 2, 'hoodLamp');
+  }
+  const elbowRadius = 80, elbowAngle = Math.PI / 2;
+  const elbowCenter = new THREE.Vector3(center - elbowRadius, hoodTop, -210);
+  const elbowEnd = elbowCenter.clone().add(new THREE.Vector3(
+    elbowRadius * Math.cos(elbowAngle), elbowRadius * Math.sin(elbowAngle), 0));
+  const fallStart = new THREE.Vector3(850, 1910, -210), runEnd = new THREE.Vector3(260, 1890, -210);
+  const third = (fallStart.x - runEnd.x) / 3, hoodDuctApproach = new THREE.CurvePath();
+  // Keep the full bore above the hood until it clears the body, then fall gently.
+  hoodDuctApproach.add(new THREE.LineCurve3(elbowEnd, fallStart));
+  hoodDuctApproach.add(new THREE.CubicBezierCurve3(fallStart,
+    fallStart.clone().add(new THREE.Vector3(-third, 0, 0)),
+    runEnd.clone().add(new THREE.Vector3(third, 0, 0)), runEnd));
 
   const makeBase = (left, width, name, drawerBase = false, lighting = {}) => {
     const cabinet = module(design, {
@@ -333,6 +356,15 @@ window.buildCookingZone = function (studio, {
     worktop, hobBase, prepBase, prepShelves, prepCubby, cornerReturn, endScribe, wallSkirting,
     hob, cutout, height, thickness, back, front, end,
     sinkFrontX, sinkSlabStartD, hoodBottom, panSupportTop: height + 40,
+    hood: {
+      group: hoodGroup, model: 'Glen 6001 SS TS', sku: 'CH6001SS60TSBFLTW',
+      dimensionsMm: [600, 500, 140], mode: 'ducted', advertisedAirflowM3h: 1000,
+      bottomMm: hoodBottom, topMm: hoodTop, ceilingHeadroomMm: 2032 - hoodTop,
+      source: 'https://glenindia.com/products/glen-60cm-1000-m3-h-straight-line-toughened-glass-chimney-6001-ss-ts-touch-sensor-control-silver',
+      outletPositionConfirmed: false, outletDiameterConfirmed: false, installationConfirmed: false
+    },
+    hoodOutlet: new THREE.Vector3(center, hoodTop, -210),
+    hoodDuctApproach, hoodElbow: { center: elbowCenter, radiusMm: elbowRadius, endAngle: elbowAngle },
     hoodClearanceMm: 750, wallFittingGapMm: 5, hobDrawers, bottlePullout, blindCorner,
     hobDrawerGapMm: 842 - hobDrawers[0].boxTopMm, hobDrawerArrangementConfirmed: false,
     drawerRearServiceVoidMm: 186 - back - 18

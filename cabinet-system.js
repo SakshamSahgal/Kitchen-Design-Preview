@@ -262,6 +262,7 @@ window.prepareCabinetStyle = function (studio) {
     }, intensity, emitterFractions);
   };
   studio.setCabinetDoors = (open, immediate = false) => {
+    if (studio.setDuctCoversOpen) studio.setDuctCoversOpen(open);
     studio.cabinetDoors.forEach(({ pivot }) => studio.setCabinetDoor(pivot, open, immediate));
     studio.cabinetDrawers.forEach(({ group }) => studio.setCabinetDrawer(group, open, immediate));
   };

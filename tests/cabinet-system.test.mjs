@@ -52,6 +52,10 @@ function fixture(cooking = false, search = '?cabinets=closed') {
     }
   };
   studio.design.add(studio.upperGroup);
+  const sinkReference = new THREE.Group();
+  sinkReference.position.set(-111.8, 903, -635);
+  studio.design.add(sinkReference);
+  studio.sinkFixture = { group: sinkReference, rejectDischargePoint: new THREE.Vector3(170, 50, -315) };
   api.prepareKitchenInteractions(studio);
   studio.advanceAnimations = now => { time = now; studio.updateAnimations(now); };
   api.prepareCabinetStyle(studio);
@@ -387,7 +391,7 @@ test('upright sideways purifier fits the 350 mm end bay beside mirrored short ca
   assert.ok(Math.abs(size.x - 220) < 0.001 && Math.abs(size.z - 340) < 0.001);
   assert.equal(size.y, 460);
   assert.ok(b.min.x > 23 && b.max.x < 337);
-  assert.ok(b.min.y >= 1418 - 0.001 && b.max.y < 1982);
+  assert.ok(b.min.y >= 1298 - 0.001 && b.max.y <= 1758);
   assert.ok(b.min.z > -385 && b.max.z < -23);
   assert.deepEqual(p.appliance.up.toArray(), [0, 1, 0]);
   assert.equal(p.appliance.rotation.x, 0);
@@ -396,6 +400,55 @@ test('upright sideways purifier fits the 350 mm end bay beside mirrored short ca
   const forbidden = [];
   p.cabinet.traverse(o => { if (/geyser/i.test(o.name)) forbidden.push(o.name); });
   assert.deepEqual(forbidden, []);
+});
+
+test('purifier services fit inside the cabinet and reject water reaches the sink through a real underside opening', () => {
+  const k = fixture(), p = k.waterPurifierCabinet, s = p.services;
+  const localBounds = root => {
+    const bounds = new THREE.Box3();
+    root.traverse(mesh => {
+      if (!mesh.isMesh) return;
+      const positions = mesh.geometry.attributes.position;
+      for (let i = 0; i < positions.count; i++) bounds.expandByPoint(
+        p.cabinet.worldToLocal(new THREE.Vector3().fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld)));
+    });
+    return bounds;
+  };
+  const socket = localBounds(s.socket), inlet = localBounds(s.inlet);
+  assert.ok(socket.min.y > inlet.max.y + 200 && socket.min.y > 1878);
+  for (const root of [s.socket, s.inlet, s.feed, s.cord, s.rejectInternal]) {
+    const bounds = localBounds(root);
+    assert.ok(bounds.min.x > 18 && bounds.max.x < 332);
+    assert.ok(bounds.min.z >= -382.001 && bounds.max.z <= -20);
+    assert.ok(bounds.min.y >= 1280 && bounds.max.y < 1982);
+  }
+  const bodies = [];
+  p.appliance.traverse(mesh => {
+    if (mesh.isMesh) bodies.push(new THREE.Box3().setFromObject(mesh).expandByScalar(-0.001));
+  });
+  for (const mesh of [s.feed, s.cord, s.rejectInternal]) {
+    const positions = mesh.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      const point = new THREE.Vector3().fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
+      assert.ok(bodies.every(body => !body.containsPoint(point)), mesh.name + ' crosses the appliance');
+    }
+  }
+  const up = new THREE.Vector3(0, 1, 0).transformDirection(p.cabinet.matrixWorld);
+  const hole = p.cabinet.localToWorld(new THREE.Vector3(310, 1180, -350));
+  const floor = p.cabinet.getObjectByName('Purifier bottom rear rail');
+  assert.equal(new THREE.Raycaster(hole, up).intersectObject(floor).length, 0);
+  const besideHole = p.cabinet.localToWorld(new THREE.Vector3(290, 1180, -350));
+  assert.ok(new THREE.Raycaster(besideHole, up).intersectObject(floor).length > 0);
+  const internalEnd = p.cabinet.localToWorld(s.rejectInternal.geometry.parameters.path.getPoint(1));
+  assert.ok(internalEnd.distanceTo(s.rejectExternal.userData.path.getPoint(0)) < 0.001);
+  assert.ok(s.rejectExternal.userData.path.getPoint(1).distanceTo(s.discharge) < 0.001);
+  assert.equal(s.airGapMm, 50);
+  assert.equal(s.discharge.y - s.floodRimY, 50);
+  assert.equal(s.tubeOutsideDiameterMm, 6.4);
+  assert.equal(s.electricalInstallationConfirmed, false);
+  assert.equal(s.waterInstallationConfirmed, false);
+  assert.equal(s.connectionPositionsConfirmed, false);
+  assert.notEqual(s.feed.material, s.rejectInternal.material);
 });
 
 test('upper cabinet handles meet in pairs at the shared edges and align in height', () => {
@@ -410,9 +463,9 @@ test('upper cabinet handles meet in pairs at the shared edges and align in heigh
   }
 });
 
-test('underside cutout reaches the tap while the complete front and sides stay closed', () => {
+test('underside cutout reaches the lowered tap while the opaque appliance front stays closed', () => {
   const k = fixture(true), p = k.waterPurifierCabinet;
-  const eye = p.cabinet.localToWorld(new THREE.Vector3(70, 1300, -201));
+  const eye = p.cabinet.localToWorld(new THREE.Vector3(70, 1180, -201));
   const direction = new THREE.Vector3(0, 1, 0).transformDirection(p.cabinet.matrixWorld);
   const hit = () => new THREE.Raycaster(eye, direction).intersectObjects(p.cabinet.children, true)[0]?.object;
   const lights = k.cabinetLighting.filter(l => l.parent === p.cabinet);
@@ -424,17 +477,17 @@ test('underside cutout reaches the tap while the complete front and sides stay c
   assert.ok(taskSize.z > taskSize.x, 'Aquaguard underlight must run front-to-back');
   assert.ok(Math.abs(taskCenter.x - 180) < 0.001 && Math.abs(taskCenter.z + 204) < 0.001);
   assert.equal(hit(), p.spout, 'There must be a real opening through the horizontal bottom panel');
-  const frontEye = p.cabinet.localToWorld(new THREE.Vector3(70, 1484, 100));
+  const frontEye = p.cabinet.localToWorld(new THREE.Vector3(70, 1364, 100));
   const frontDirection = new THREE.Vector3(0, 0, -1).transformDirection(p.cabinet.matrixWorld);
   assert.equal(new THREE.Raycaster(frontEye, frontDirection).intersectObjects(p.cabinet.children, true)[0]?.object.name,
     'Aquaguard opaque front service door');
-  const sideEye = p.cabinet.localToWorld(new THREE.Vector3(-100, 1484, -201));
+  const sideEye = p.cabinet.localToWorld(new THREE.Vector3(-100, 1364, -201));
   const sideDirection = new THREE.Vector3(1, 0, 0).transformDirection(p.cabinet.matrixWorld);
   assert.equal(new THREE.Raycaster(sideEye, sideDirection).intersectObjects(p.cabinet.children, true)[0]?.object.name,
     p.cabinet.name + ' left side');
   assert.equal(p.dispensingOpening.width, 110);
   assert.equal(p.dispensingOpening.depth, 160);
-  const cup = new THREE.Box3(new THREE.Vector3(30, 1370, -236), new THREE.Vector3(100, 1460, -166))
+  const cup = new THREE.Box3(new THREE.Vector3(30, 1250, -236), new THREE.Vector3(100, 1340, -166))
     .applyMatrix4(p.cabinet.matrixWorld);
   p.cabinet.traverse(mesh => {
     if (mesh.isMesh) assert.ok(!cup.intersectsBox(new THREE.Box3().setFromObject(mesh)),
@@ -442,7 +495,7 @@ test('underside cutout reaches the tap while the complete front and sides stay c
   });
   assert.ok(inside.light.intensity === 0 && task.light.intensity > 0 && bay.light.intensity > 0);
   assert.equal(p.door.rotation.y, 0);
-  assert.equal(new THREE.Box3().setFromObject(p.door).min.y, 1402);
+  assert.equal(new THREE.Box3().setFromObject(p.door).min.y, 1282);
   assert.equal(p.hatch, undefined);
   k.setCabinetDoor(p.door, true, true);
   assert.ok(inside.light.intensity > 0);
@@ -494,9 +547,121 @@ test('hob has a real stone cutout and the hood clears the actual pan supports', 
   assert.equal(ray.intersectObjects(sections, true).length, 0, 'Stone closes the hob cutout');
   const canopy = new THREE.Box3().setFromObject(c.worktop.getObjectByName('Hood filter underside'));
   const supports = new THREE.Box3().setFromObject(c.worktop.getObjectByName('Pan support 1 crossbar'));
-  const flue = new THREE.Box3().setFromObject(c.worktop.getObjectByName('Hood flue placeholder - outlet unconfirmed'));
   assert.equal(canopy.min.y - supports.max.y, 750);
-  assert.ok(flue.max.y < 2032);
+  assert.equal(c.hoodOutlet.y, 1830);
+});
+
+test('selected Glen body retains gas clearance and its revised duct clears the real bridge panels', () => {
+  const k = fixture(true), c = k.cookingZone, d = k.hoodDuct;
+  const intersects = (a, b) => {
+    const av = [a.a, a.b, a.c], bv = [b.a, b.b, b.c];
+    const edges = v => v.map((p, i) => v[(i + 1) % 3].clone().sub(p));
+    const ae = edges(av), be = edges(bv);
+    const an = a.getNormal(new THREE.Vector3()), bn = b.getNormal(new THREE.Vector3());
+    const axes = [an, bn, ...ae.map(e => an.clone().cross(e)), ...be.map(e => bn.clone().cross(e)),
+      ...ae.flatMap(e => be.map(f => e.clone().cross(f)))];
+    return axes.every(axis => {
+      if (axis.lengthSq() < 1e-12) return true;
+      axis.normalize();
+      const ap = av.map(p => p.dot(axis)), bp = bv.map(p => p.dot(axis));
+      return Math.max(...ap) >= Math.min(...bp) - 0.001 && Math.max(...bp) >= Math.min(...ap) - 0.001;
+    });
+  };
+  const body = new THREE.Box3().setFromObject(c.hood.group);
+  assert.deepEqual(body.getSize(new THREE.Vector3()).toArray(), [600, 140, 500]);
+  assert.equal(body.min.y - c.panSupportTop, 750);
+  assert.equal(2032 - body.max.y, 202);
+  const roof = d.bridge.getObjectByName('Hood bridge roof with real elbow clearance pocket');
+  const throughPocket = new THREE.Raycaster(new THREE.Vector3(1125, 2020, -210), new THREE.Vector3(0, -1, 0));
+  assert.equal(throughPocket.intersectObject(roof).length, 0, 'The clearance pocket is only decorative');
+  throughPocket.ray.origin.x = 1430;
+  assert.ok(throughPocket.intersectObject(roof).length > 0, 'The surrounding roof must remain');
+  const panels = [];
+  d.bridge.traverse(mesh => { if (mesh.isMesh && mesh.parent !== d.hoodCover) panels.push(mesh); });
+  k.upperCabinets[2].cabinet.traverse(mesh => { if (mesh.isMesh) panels.push(mesh); });
+  for (const pipe of d.pipeMeshes.slice(0, 2)) {
+    const positions = pipe.geometry.attributes.position, indices = pipe.geometry.index;
+    for (const panel of panels) {
+      if (!new THREE.Box3().setFromObject(pipe).intersectsBox(new THREE.Box3().setFromObject(panel))) continue;
+      const vertices = panel.geometry.attributes.position, index = panel.geometry.index;
+      for (let i = 0; i < indices.count; i += 3) {
+        const triangle = new THREE.Triangle(...[0, 1, 2].map(j =>
+          new THREE.Vector3().fromBufferAttribute(positions, indices.getX(i + j)).applyMatrix4(pipe.matrixWorld)));
+        const bounds = new THREE.Box3().setFromPoints([triangle.a, triangle.b, triangle.c]);
+        for (let j = 0; j < (index?.count ?? vertices.count); j += 3) {
+          const face = [0, 1, 2].map(n => new THREE.Vector3()
+            .fromBufferAttribute(vertices, index ? index.getX(j + n) : j + n).applyMatrix4(panel.matrixWorld));
+          const other = new THREE.Triangle(...face);
+          assert.ok(!bounds.intersectsTriangle(other) || !intersects(triangle, other),
+            `${pipe.name} intersects ${panel.name}`);
+        }
+      }
+    }
+    assert.ok(new THREE.Box3().setFromObject(pipe).max.y < 2032);
+  }
+  assert.equal(c.hood.mode, 'ducted');
+  assert.equal(c.hood.installationConfirmed, false);
+  assert.equal(d.compactElbowConfirmed, false);
+});
+
+test('round exhaust has continuous bends, genuine cabinet openings and a proposed window outlet only', () => {
+  const k = fixture(true), d = k.hoodDuct;
+  assert.ok(d.path.getPoint(0).distanceTo(k.cookingZone.hoodOutlet) < 0.001);
+  assert.ok(d.path.getPoint(1).distanceTo(d.outlet) < 0.001);
+  for (let i = 1; i < d.path.curves.length; i++) {
+    const a = d.path.curves[i - 1], b = d.path.curves[i];
+    assert.ok(a.getPoint(1).distanceTo(b.getPoint(0)) < 0.001);
+    assert.ok(a.getTangent(1).dot(b.getTangent(0)) > 0.999);
+  }
+  const partitions = [];
+  k.design.traverse(mesh => { if (mesh.userData.ductOpeningDiameterMm) partitions.push(mesh); });
+  assert.equal(partitions.length, 6);
+  const holeRay = new THREE.Raycaster(new THREE.Vector3(1350, 1890, -210), new THREE.Vector3(-1, 0, 0));
+  assert.equal(holeRay.intersectObjects(partitions).length, 0, 'A partition blocks the exhaust bore');
+  holeRay.ray.origin.y = 1780;
+  assert.ok(holeRay.intersectObjects(partitions).length > 0, 'The surrounding cabinet timber must remain');
+  const appliance = new THREE.Box3().setFromObject(k.waterPurifierCabinet.appliance);
+  const run = new THREE.Box3().setFromObject(d.pipeMeshes[1]);
+  assert.ok(run.min.y - appliance.max.y >= 50, 'The exhaust needs separate space above the purifier');
+  for (const mesh of d.pipeMeshes) {
+    const p = mesh.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      assert.ok(!appliance.containsPoint(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld)));
+    }
+  }
+  assert.ok(d.proposedWindowOpening.y + 80 < 1880.4);
+  assert.ok(-d.proposedWindowOpening.z - 80 > 558);
+  assert.ok(d.outlet.x > d.proposedWindowOpening.x + 40);
+  assert.equal(d.windowAltered, false);
+  assert.equal(d.installationConfirmed, false);
+  assert.equal(d.coversOpen, false);
+  k.setDuctCoversOpen(true);
+  assert.ok(!d.hoodCover.visible && !d.purifierCover.visible);
+  k.setCabinetDoors(false, true);
+  assert.ok(d.hoodCover.visible && d.purifierCover.visible);
+});
+
+test('lowered purifier service door clears the entire exhaust route throughout its swing', () => {
+  const k = fixture(true), p = k.waterPurifierCabinet, d = k.hoodDuct;
+  const panel = p.door.getObjectByName('Aquaguard opaque front service door');
+  panel.geometry.computeBoundingBox();
+  const localBox = panel.geometry.boundingBox.clone().expandByScalar(-0.1);
+  for (let degrees = 0; degrees <= 90; degrees += 5) {
+    p.door.rotation.y = -degrees * Math.PI / 180;
+    k.design.updateMatrixWorld(true);
+    const panelBox = new THREE.Box3().setFromObject(panel).expandByScalar(-0.1);
+    const inverse = panel.matrixWorld.clone().invert();
+    for (const mesh of d.pipeMeshes) {
+      if (!panelBox.intersectsBox(new THREE.Box3().setFromObject(mesh))) continue;
+      const positions = mesh.geometry.attributes.position, indices = mesh.geometry.index;
+      for (let i = 0; i < indices.count; i += 3) {
+        const points = [0, 1, 2].map(j => new THREE.Vector3().fromBufferAttribute(positions, indices.getX(i + j))
+          .applyMatrix4(mesh.matrixWorld).applyMatrix4(inverse));
+        assert.ok(!localBox.intersectsTriangle(new THREE.Triangle(...points)),
+          `Service door hits ${mesh.name} at ${degrees} degrees`);
+      }
+    }
+  }
 });
 
 test('oak corner return closes the visible gap up to the slab and joins the recessed plinth', () => {

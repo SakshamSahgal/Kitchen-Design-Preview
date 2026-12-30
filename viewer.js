@@ -227,6 +227,12 @@
     setLightingMode(parameters.get('lighting') || 'evening');
     function pose(name) {
       if (name === 'pocket') studio.setInnerPocketDoor(true, true);
+      if (name === 'services' || name === 'connections') studio.setCabinetDoor(studio.waterPurifierCabinet.door, true, true);
+      if (name === 'connections' || name === 'duct') studio.setDuctCoversOpen(true);
+      if (name === 'duct') {
+        studio.upperCabinets.slice(2).forEach(unit => studio.setCabinetDoor(unit.door, true, true));
+        studio.setCabinetDoor(studio.waterPurifierCabinet.door, true, true);
+      }
       const poses = {
         overview: { eye: [4850, 4650, 4750], target: [950, 650, -1000] },
         plan: { eye: [1000, 6200, -1000], target: [1000, 0, -1001] },
@@ -237,7 +243,10 @@
         alcove: { eye: [500, 1350, -1350], target: [2170, 1070, -1435], fov: 70 },
         vegetables: { eye: [1150, 1000, -1400], target: [2170, 500, -1435], fov: 60 },
         uppers: { eye: [1350, 1600, -1800], target: [1350, 1500, -250], fov: 75 },
-        purifier: { eye: [450, 1100, -450], target: [285, 1478, -204], fov: 70 },
+        purifier: { eye: [450, 980, -450], target: [285, 1358, -204], fov: 70 },
+        services: { eye: [950, 1570, -1450], target: [140, 1430, -430], fov: 66 },
+        connections: { eye: [300, 1850, -1100], target: [175, 1735, -185], fov: 55 },
+        duct: { eye: [1150, 1740, -1550], target: [580, 1740, -310], fov: 67 },
         corner: { eye: [1200, 1100, -1300], target: [520, 500, -620], fov: 48 },
         storage: { eye: [1300, 1250, -500], target: [1260, 600, -2430] },
         pocket: { eye: [1450, 675, -2430], target: [2030, 675, -2500], fov: 75 }
@@ -274,6 +283,7 @@
     if (parameters.get('labels') === '0') { $('labels').checked = false; labels.visible = false; }
     if (parameters.get('uppers') === '0') { $('uppers').checked = false; upperGroup.visible = false; }
     window.bindKitchenInteractions(studio, camera, renderer.domElement);
+    const auditMeshCache = new WeakMap(), auditPairCache = new WeakMap();
     function audit() {
       scene.updateMatrixWorld(true);
       const originalTriangles = [];
@@ -294,6 +304,13 @@
       function meshTriangles(mesh) {
         if (worldTriangles.has(mesh)) return worldTriangles.get(mesh);
         const p = mesh.geometry.attributes.position, indices = mesh.geometry.index;
+        const cached = auditMeshCache.get(mesh), matrix = mesh.matrixWorld.elements;
+        if (cached && cached.geometry === mesh.geometry && cached.position === p && cached.index === indices &&
+          cached.positionVersion === p.version && cached.indexVersion === indices?.version &&
+          cached.matrix.every((value, i) => value === matrix[i])) {
+          worldTriangles.set(mesh, cached.faces);
+          return cached.faces;
+        }
         const count = indices ? indices.count : p.count, faces = [];
         for (let i = 0; i < count; i += 3) {
           const vertices = [0, 1, 2].map(j =>
@@ -302,6 +319,8 @@
           if (face.getArea() > 0.001) faces.push(face);
         }
         worldTriangles.set(mesh, faces);
+        auditMeshCache.set(mesh, { geometry: mesh.geometry, position: p, index: indices,
+          positionVersion: p.version, indexVersion: indices?.version, matrix: matrix.slice(), faces });
         return faces;
       }
       function trianglesIntersect(a, b) {
@@ -332,6 +351,15 @@
       function partsIntersect(a, b) {
         if (!a.box.intersectsBox(b.box)) return false;
         const af = meshTriangles(a.mesh), bf = meshTriangles(b.mesh);
+        let pairs = auditPairCache.get(a.mesh);
+        if (!pairs) auditPairCache.set(a.mesh, pairs = new WeakMap());
+        const cached = pairs.get(b.mesh);
+        if (cached && cached.af === af && cached.bf === bf) return cached.result;
+        const result = precisePartsIntersect(a, b, af, bf);
+        pairs.set(b.mesh, { af, bf, result });
+        return result;
+      }
+      function precisePartsIntersect(a, b, af, bf) {
         if (af.some(face => b.box.intersectsTriangle(face) &&
           bf.some(other => trianglesIntersect(face, other)))) return true;
         const inside = (point, faces) => {
