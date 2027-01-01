@@ -106,12 +106,12 @@ window.prepareCabinetStyle = function (studio) {
     }
     return setFrontOpen(door, open, immediate);
   };
-  studio.registerCabinetDoor = (pivot, angle) => {
+  studio.registerCabinetDoor = (pivot, angle, axis = 'y') => {
     const door = { pivot, angle, open: initiallyOpen,
-      motion: { object: pivot.rotation, property: 'y', value: angle },
+      motion: { object: pivot.rotation, property: axis, value: angle },
       setOpen: (open, immediate) => studio.setCabinetDoor(pivot, open, immediate) };
     studio.cabinetDoors.push(door);
-    pivot.rotation.y = initiallyOpen ? angle : 0;
+    pivot.rotation[axis] = initiallyOpen ? angle : 0;
     studio.registerAction(pivot, {
       id: pivot.name, label: pivot.name.replace(/\bhinge\b/, 'door').replace(/\bdoor door\b/, 'door'),
       getOpen: () => door.open,

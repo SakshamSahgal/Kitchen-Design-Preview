@@ -247,19 +247,31 @@ window.buildCookingZone = function (studio, {
   const shallowReturn = module(design, {
     name: '300 mm shallow oak return / fixed pier',
     size: '300 mm nominal width / 172.8 mm overall depth / 2000 mm full height',
-    note: 'Full-height oak carcass with one uninterrupted black-framed clear glass door, matching the glazed cabinet beside it. It occupies the gap beside the cooking slab without extending that slab or cutting the wall pier. Slim shelves retain the available 134.8 mm clear depth. The tall glass door keeps the same hinge, bronze pull and preparation-door coordination. Confirm safety glazing, tall-door hardware, shelf loads and wall anchoring before manufacture.',
+    note: 'Full-height oak carcass with one uninterrupted black-framed clear glass door, matching the glazed cabinet beside it. Six recessed 3000K strips beneath the shelves and roof remain on behind closed glass and follow the cabinet-light master. It occupies the gap beside the cooking slab without extending that slab or cutting the wall pier. Slim shelves retain the available 134.8 mm clear depth. The tall glass door keeps the same hinge, bronze pull and preparation-door coordination. Confirm lighting wiring and driver, safety glazing, tall-door hardware, shelf loads and wall anchoring before manufacture.',
     bounds: [1580, 533, 0, 502.8, 406.8, 2000], cabinet: true
   });
   const returnBody = new THREE.Group();
   returnBody.name = 'Shallow oak return carcass';
   returnBody.position.set(1905, 0, -932.4);
   returnBody.rotation.y = -Math.PI / 2;
+  returnBody.userData.glazedDisplay = true;
   shallowReturn.add(returnBody);
   for (const x of [0, 282]) box(returnBody, 'Shallow return side ' + x, x, 20, 150, 18, 152.8, 1850, 'cabinetWood');
   box(returnBody, 'Shallow return back', 18, 154.8, 168, 264, 18, 1814, 'cabinetInterior');
-  const returnShelves = [430, 730, 1030, 1330, 1630];
-  for (const y of [150, ...returnShelves, 1982]) box(returnBody, 'Shallow return shelf ' + y,
-    18, 20, y, 264, 134.8, 18, 'cabinetInterior');
+  const returnClearGap = (2000 - 150 - 7 * 18) / 6;
+  const returnShelves = Array.from({ length: 5 }, (_, level) =>
+    168 + (level + 1) * returnClearGap + level * 18);
+  box(returnBody, 'Shallow return shelf 150', 18, 20, 150, 264, 134.8, 18, 'cabinetInterior');
+  let returnFloorY = 168;
+  for (const y of [...returnShelves, 1982]) {
+    returnBody.updateWorldMatrix(true, false);
+    const target = returnBody.localToWorld(new THREE.Vector3(150, returnFloorY + 80, -100));
+    studio.routedRectPanel(returnBody, 'Shallow return shelf ' + y,
+      { x: 18, d: 20, y, w: 264, depth: 134.8, h: 18 },
+      { x: 38, d: 48, w: 224, depth: 12 },
+      { intensity: 1.2, emitterFractions: [0.5], castShadow: false, distance: 650, angle: 1.15, target });
+    returnFloorY = y + 18;
+  }
   for (const x of [-7.4, 300]) box(returnBody, 'Shallow return fitted side filler ' + x,
     x, 0, 153, 7.4, 18, 1847, 'cabinetWood');
   const returnDoor = new THREE.Group();

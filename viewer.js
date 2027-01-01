@@ -243,6 +243,7 @@
         prep: { eye: [1300, 950, -1450], target: [1705, 480, -320], fov: 44 },
         return: { eye: [350, 1250, -1520], target: [1940, 1080, -1100], fov: 74 },
         microwave: { eye: [850, 1350, -1690], target: [2000, 1100, -1575], fov: 60 },
+        'left-return': { eye: [850, 1100, -1510], target: [1990, 860, -2040], fov: 64 },
         alcove: { eye: [350, 1250, -1380], target: [2000, 1020, -1435], fov: 78 },
         'alcove-alignment': { eye: [1000, 1300, -1650], target: [1870, 800, -1000], fov: 76 },
         vegetables: { eye: [1000, 750, -1400], target: [1850, 350, -1435], fov: 60 },

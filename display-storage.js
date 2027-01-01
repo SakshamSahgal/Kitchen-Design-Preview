@@ -159,7 +159,8 @@ window.populateKitchenDisplays = function (studio) {
     cabinet.userData.glazedDisplay = true;
     box(cabinet, name + ' recessed plinth', 0, 40, 0, width, depth - 58, 150, 'black');
     box(cabinet, name + ' scribe plinth', index ? width : -45.3, 40, 0, 45.3, depth - 58, 150, 'black');
-    const sections = index ? [[150, height]] : [[150, 870], [1500, height]];
+    const upperDivider = (1300 + height) / 2;
+    const sections = index ? [[150, height]] : [[150, 870], [1300, height]];
     for (const [side, x] of sidePositions.entries()) {
       const continuous = side === (index ? 1 : 0);
       for (const [section, [bottom, top]] of (continuous ? [[150, height]] : sections).entries()) {
@@ -175,17 +176,18 @@ window.populateKitchenDisplays = function (studio) {
     const equalClearGap = (height - 150 - 7 * 18) / 6;
     const shelfHeights = index
       ? Array.from({ length: 5 }, (_, level) => 168 + (level + 1) * equalClearGap + level * 18)
-      : [430, 852, 1500];
+      : [400, 626, 852, 1300, upperDivider];
     let floorY = 168;
     for (const [level, y] of [...shelfHeights, height - 18].entries()) {
       cabinet.updateWorldMatrix(true, false);
       const target = cabinet.localToWorld(new THREE.Vector3(interiorStartX + interiorWidth / 2, floorY + 110, -250));
       routedRectPanel(cabinet, name + ' illuminated shelf ' + (level + 1),
-        { x: interiorStartX, d: 20, y, w: interiorWidth, depth: depth - 38, h: 18 },
+        { x: interiorStartX, d: 20, y, w: interiorWidth,
+          depth: !index && [852, 1300].includes(y) ? niche.backX - frontX - 6 - 20 : depth - 38, h: 18 },
         { x: interiorStartX + 20, d: 48, w: interiorWidth - 40, depth: 12 },
         { intensity: y === 850 ? 2.6 : 2, emitterFractions: y === 850 ? [0.25, 0.75] : [0.5],
           castShadow: false, distance: y === 850 ? 1000 : 650, angle: 1.25, target });
-      if (index || (floorY >= 448 && floorY !== 870)) {
+      if (index || (floorY >= 418 && floorY !== 870)) {
         dish(cabinet, level % 2 ? 'bowls' : 'plates', interiorStartX + interiorWidth / 2, 220, floorY, level % 2 ? 54 : 66, level % 2 ? 2 : 5);
         if (index && level % 2) dish(cabinet, 'glass', 65, depth - 160, floorY, 24);
       }
@@ -201,7 +203,7 @@ window.populateKitchenDisplays = function (studio) {
     glazedSlopingDoor(door, leafName, leafWidth, 152, () => glassTop);
     door.getObjectByName(leafName + ' bronze pull').position.y = 650;
     studio.registerCabinetDoor(door, -Math.PI / 2);
-    let secondDoor, upperDoor;
+    let secondDoor, upperDoor, middleDoor;
     if (!index) {
       secondDoor = new THREE.Group();
       secondDoor.name = name + ' second glass hinge';
@@ -220,11 +222,28 @@ window.populateKitchenDisplays = function (studio) {
     if (!index) {
       upperDoor = new THREE.Group();
       upperDoor.name = name + ' raised upper glass hinge';
-      upperDoor.position.x = -43.3;
+      upperDoor.position.set(-43.3, height - 2, 0);
       cabinet.add(upperDoor);
-      glazedSlopingDoor(upperDoor, name + ' raised upper black-framed door', width + 43.3, 1502, () => height - 2);
-      upperDoor.getObjectByName(name + ' raised upper black-framed door bronze pull').position.y = 1575;
-      studio.registerCabinetDoor(upperDoor, -Math.PI / 2);
+      const upperLeaf = new THREE.Group();
+      upperLeaf.position.set(0, -(height - 2), 0);
+      upperDoor.add(upperLeaf);
+      glazedSlopingDoor(upperLeaf, name + ' raised upper black-framed door', width + 43.3, upperDivider + 2, () => height - 2);
+      const upperPull = upperLeaf.getObjectByName(name + ' raised upper black-framed door bronze pull');
+      upperPull.position.set((width + 43.3) / 2, upperDivider + 35, upperPull.position.z);
+      upperPull.rotation.z = Math.PI / 2;
+      studio.registerCabinetDoor(upperDoor, -Math.PI / 2, 'x');
+      middleDoor = new THREE.Group();
+      middleDoor.name = name + ' middle glass hinge';
+      middleDoor.position.set(-43.3, upperDivider - 2, 0);
+      cabinet.add(middleDoor);
+      const middleLeaf = new THREE.Group();
+      middleLeaf.position.set(0, -(upperDivider - 2), 0);
+      middleDoor.add(middleLeaf);
+      glazedSlopingDoor(middleLeaf, name + ' middle black-framed door', width + 43.3, 1302, () => upperDivider - 2);
+      const middlePull = middleLeaf.getObjectByName(name + ' middle black-framed door bronze pull');
+      middlePull.position.set((width + 43.3) / 2, 1335, middlePull.position.z);
+      middlePull.rotation.z = Math.PI / 2;
+      studio.registerCabinetDoor(middleDoor, -Math.PI / 2, 'x');
     }
     const frontHeight = (850 - 168 - 8) / 3;
     const baskets = (index ? [] : [0]).map(level => {
@@ -328,7 +347,7 @@ window.populateKitchenDisplays = function (studio) {
       doorState.beforeClose = immediate => Promise.all(baskets.map(basket =>
         studio.setCabinetDrawer(basket.group, false, immediate)));
     }
-    cabinets.push({ cabinet, door, secondDoor, upperDoor, height, width, depth, startD, endD,
+    cabinets.push({ cabinet, door, secondDoor, upperDoor, middleDoor, height, width, depth, startD, endD,
       interiorStartX, interiorWidth, fittedWidth: width + 43.3, shelfHeights, baskets });
     endD = startD;
   }
@@ -409,14 +428,55 @@ window.populateKitchenDisplays = function (studio) {
   if (studio.cookingZone) {
     window.buildHoodDuct(studio);
     window.buildAlcoveMicrowave(studio);
+    window.buildAlcoveLeftReturn(studio);
   }
+};
+
+window.buildAlcoveLeftReturn = function (studio) {
+  const { box, module, glazedSlopingDoor, routedRectPanel } = studio;
+  const width = 186.5, depth = 172.8, height = 1545.4;
+  const cabinet = module(studio.design, {
+    name: 'Shallow left glass cabinet / existing access pier',
+    size: width + ' mm fitted width / ' + depth + ' mm depth / ' + height + ' mm fitted height',
+    note: 'Shallow black-framed glass storage fitted only between the microwave cabinet and the raised wall. Its left boundary stops 2 mm before the raised wall face at D2120.9; height stops 4 mm below the original beam underside at 1549.4 mm. A fitted oak head closure fills the top reveal without entering the beam. Four illuminated shelves use 134.8 mm clear depth. Coordinated opening preserves the existing sloped access door. No original wall or opening is altered. Verify glass, anchors, hinges and loads before manufacture.',
+    bounds: [1690, 1930.4, 0, 392.8, 188.5, 1548.9], cabinet: true
+  });
+  cabinet.position.set(1905, 0, -2118.9);
+  cabinet.rotation.y = -Math.PI / 2;
+  cabinet.userData.glazedDisplay = true;
+  for (const x of [0, width - 18]) box(cabinet, 'Left return side ' + x, x, 20, 150, 18, depth - 20, height - 150, 'cabinetWood');
+  box(cabinet, 'Left return back', 18, depth - 18, 168, width - 36, 18, height - 186, 'cabinetInterior');
+  box(cabinet, 'Left return floor', 18, 20, 150, width - 36, depth - 38, 18, 'cabinetInterior');
+  box(cabinet, 'Left return recessed plinth', 0, 40, 0, width, depth - 58, 150, 'black');
+  box(cabinet, 'Left return fitted oak head closure', 0, 0, height, width, 18, 3.5, 'cabinetWood');
+  const shelfHeights = [430, 730, 1030, 1330];
+  let floorY = 168;
+  for (const y of [...shelfHeights, height - 18]) {
+    cabinet.updateWorldMatrix(true, false);
+    const target = cabinet.localToWorld(new THREE.Vector3(width / 2, floorY + 80, -100));
+    routedRectPanel(cabinet, 'Left return shelf ' + y,
+      { x: 18, d: 20, y, w: width - 36, depth: depth - 38, h: 18 },
+      { x: 38, d: 48, w: width - 76, depth: 12 },
+      { intensity: 1.2, emitterFractions: [0.5], castShadow: false, distance: 650, angle: 1.15, target });
+    floorY = y + 18;
+  }
+  const door = new THREE.Group();
+  door.name = 'Left shallow glass cabinet door hinge';
+  cabinet.add(door);
+  glazedSlopingDoor(door, 'Left return black-framed glass door', width, 152, () => height - 2);
+  door.getObjectByName('Left return black-framed glass door bronze pull').position.y = 950;
+  studio.registerCabinetDoor(door, -Math.PI / 2);
+  studio.registerCabinetInterlock(door, studio.pocketAccess.door);
+  studio.alcoveLeftReturn = { cabinet, door, width, depth, height, usableDepth: depth - 38,
+    shelfHeights, startD: 1932.4, endD: 2118.9, wallFittingGapMm: 5,
+    raisedWallClearanceMm: 2, overheadClearanceMm: 0.5, installationConfirmed: false };
 };
 
 window.buildAlcoveMicrowave = function (studio) {
   const { box, materials, module } = studio;
   const { cabinet, depth, interiorStartX, interiorWidth } = studio.alcoveDisplay.cabinets[0];
   const shelfTop = 870;
-  const supportSurface = cabinet.getObjectByName(cabinet.name + ' illuminated shelf 2 solid backing');
+  const supportSurface = cabinet.getObjectByName(cabinet.name + ' illuminated shelf 3 solid backing');
   const station = module(studio.design, {
     name: 'Panasonic 25 L on existing cabinet top / no added shelf',
     size: '472 W x 378 D x 280 H mm appliance / existing 870 mm-high cabinet top / no extra or projecting board',
@@ -484,7 +544,7 @@ window.buildAlcoveMicrowave = function (studio) {
   box(door, 'Microwave vertical door handle', 344, -36, 24, 24, 26, 242, 'microwaveSteel');
   const socket = new THREE.Group();
   socket.name = 'Accessible microwave switched socket - provisional';
-  socket.position.set(interiorStartX + 4, 1020, -80);
+  socket.position.set(interiorStartX + 4, 1020, -220);
   socket.rotation.y = Math.PI / 2;
   station.add(socket);
   box(socket, 'Microwave earthed switched socket faceplate', 0, 0, 0, 80, 4, 90, 'socketWhite');
@@ -498,10 +558,10 @@ window.buildAlcoveMicrowave = function (studio) {
   sideShape.lineTo(20, 1723.2);
   sideShape.closePath();
   const socketOpening = new THREE.Path();
-  socketOpening.moveTo(86, 1026);
-  socketOpening.lineTo(86, 1104);
-  socketOpening.lineTo(154, 1104);
-  socketOpening.lineTo(154, 1026);
+  socketOpening.moveTo(226, 1026);
+  socketOpening.lineTo(226, 1104);
+  socketOpening.lineTo(294, 1104);
+  socketOpening.lineTo(294, 1026);
   socketOpening.closePath();
   sideShape.holes.push(socketOpening);
   const sideGeometry = new THREE.ExtrudeGeometry(sideShape, { depth: 18, bevelEnabled: false });
@@ -516,8 +576,8 @@ window.buildAlcoveMicrowave = function (studio) {
   const backingShape = new THREE.Shape();
   backingShape.moveTo(interiorStartX, 870);
   backingShape.lineTo(600, 870);
-  backingShape.lineTo(600, 1500);
-  backingShape.lineTo(interiorStartX, 1500);
+  backingShape.lineTo(600, 1300);
+  backingShape.lineTo(interiorStartX, 1300);
   backingShape.closePath();
   const backingGeometry = new THREE.ExtrudeGeometry(backingShape, { depth: backingThickness, bevelEnabled: false });
   const backingUv = backingGeometry.attributes.uv;
@@ -530,8 +590,8 @@ window.buildAlcoveMicrowave = function (studio) {
   station.add(backing);
   const cablePath = new THREE.CurvePath(), cablePoints = [
     [appliance.position.x + 187, 920, -335.8], [appliance.position.x + 187, 920, -(depth - 62)],
-    [interiorStartX + 34, 920, -(depth - 62)], [interiorStartX + 34, 1045, -111],
-    [interiorStartX + 24, 1045, -111]
+    [interiorStartX + 34, 920, -(depth - 62)], [interiorStartX + 34, 1045, -251],
+    [interiorStartX + 24, 1045, -251]
   ].map(p => new THREE.Vector3(...p));
   for (let i = 1; i < cablePoints.length; i++) cablePath.add(new THREE.LineCurve3(cablePoints[i - 1], cablePoints[i]));
   const cord = new THREE.Mesh(new THREE.TubeGeometry(cablePath, 64, 2.5, 8, false), materials.black);
@@ -553,9 +613,11 @@ window.buildAlcoveMicrowave = function (studio) {
     cabinet, station, platform: null, supportSurface, supports, appliance, door, action, socket, socketMountingPanel, cord, backing,
     backingThicknessMm: backingThickness, rearPlanningShortfallMm: backingThickness + 4,
     ventilationPlanningDeferred: true,
-    width: interiorWidth, depth: depth - 38, bottom: 852, shelfTop, platformFrontX: 1905,
+    width: interiorWidth, depth: backingFrontD - 20, bottom: 852, shelfTop, platformFrontX: 1905,
     applianceDimensionsMm: [472, 378, 280], illustrativeCavityDimensionsMm: [348, 306, 230],
-    topGapMm: 1727.2 - shelfTop - 280, upperStorageGapMm: 1500 - shelfTop - 280,
+    topGapMm: 1727.2 - shelfTop - 280, upperStorageGapMm: 1300 - shelfTop - 280,
+    abovePlanningShortfallMm: 150, openShelfHeightMm: 1300, openShelfStorageClearHeightMm: 193.6,
+    upperCupboardHeightMm: 211.6, upperCupboardDividerHeightMm: 1511.6,
     rearGapMm: 90, sideGapMm: (interiorWidth - 472) / 2, sideWallGapMm: 87.65, openSideClearanceMm: 0,
     nearSideGapMm: 600 - appliance.position.x - 472, openSideAvailable: false,
     sidePlanningShortfallMm: 75 - (interiorWidth - 472) / 2, socketLocation: 'Oak side panel beside the microwave at appliance height',

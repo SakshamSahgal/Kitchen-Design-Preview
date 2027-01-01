@@ -124,8 +124,8 @@ test('window dimming is independent of cabinet sensors, follows the master and l
 
 test('every glazed door has a genuinely open black frame and a clear 6 mm pane', () => {
   const k = fixture(true);
-  for (const pivot of [...k.triangularCabinets.map(c => c.door), k.pocketAccess.door, k.cookingZone.shallowReturn.door,
-    ...k.alcoveDisplay.cabinets.flatMap(c => [c.door, c.secondDoor, c.upperDoor].filter(Boolean))]) {
+  for (const pivot of [...k.triangularCabinets.map(c => c.door), k.pocketAccess.door, k.cookingZone.shallowReturn.door, k.alcoveLeftReturn.door,
+    ...k.alcoveDisplay.cabinets.flatMap(c => [c.door, c.secondDoor, c.upperDoor, c.middleDoor].filter(Boolean))]) {
     const panes = [];
     pivot.traverse(mesh => { if (mesh.material === k.materials.cabinetGlass) panes.push(mesh); });
     assert.equal(panes.length, 1);
@@ -326,7 +326,7 @@ test('the sole vegetable drawer fills the widened opening with 5 mm side gaps an
   assert.equal(a.vegetableBasketCount, 1);
   for (const unit of a.cabinets) {
     assert.equal(unit.baskets.length, unit.width === 600 ? 1 : 0);
-    if (unit.width === 600) assert.equal(unit.shelfHeights[0], 430);
+    if (unit.width === 600) assert.equal(unit.shelfHeights[0], 400);
     const panes = [];
     unit.door.traverse(o => { if (o.material === k.materials.cabinetGlass) panes.push(o); });
     assert.equal(panes.length, 1);
@@ -357,6 +357,10 @@ test('the sole vegetable drawer fills the widened opening with 5 mm side gaps an
       assert.equal(stile.object.material, k.materials.cabinetWood);
       assert.equal(basket.frontFrame.children.length, 4);
       const frontBounds = new THREE.Box3().setFromObject(basket.frontFrame);
+      const shelfAbove = new THREE.Box3().setFromObject(unit.cabinet.getObjectByName(
+        unit.cabinet.name + ' illuminated shelf 1 solid backing'));
+      assert.ok(Math.abs(shelfAbove.max.y - 18 - frontBounds.max.y - 5.3333333333) < 0.001,
+        'Lower the whole shelf 30 mm while retaining pull-out clearance above the basket');
       const floorBounds = new THREE.Box3().setFromObject(unit.cabinet.getObjectByName(unit.cabinet.name + ' floor'));
       assert.ok(Math.abs(frontBounds.getCenter(new THREE.Vector3()).z - floorBounds.getCenter(new THREE.Vector3()).z) < 0.001,
         'The widened basket front must stay centered in the opening');
@@ -375,10 +379,24 @@ test('the sole vegetable drawer fills the widened opening with 5 mm side gaps an
       }
     }
     unit.cabinet.traverse(o => {
-      if (o.userData.crockery) assert.ok(new THREE.Box3().setFromObject(o).min.y >= (unit.width === 600 ? 448 : 168));
+      if (o.userData.crockery) assert.ok(new THREE.Box3().setFromObject(o).min.y >= (unit.width === 600 ? 418 : 168));
     });
   }
   assert.ok(new THREE.Box3().setFromObject(a.powerOutlet).min.y > 850);
+});
+
+test('extra horizontal shelf divides the wide storage above the basket into equal clear-height compartments', () => {
+  const k = fixture(true), unit = k.alcoveDisplay.cabinets[0];
+  const bounds = level => new THREE.Box3().setFromObject(unit.cabinet.getObjectByName(
+    unit.cabinet.name + ' illuminated shelf ' + level + ' solid backing'));
+  const lower = bounds(1), middle = bounds(2), upper = bounds(3);
+  assert.equal(middle.max.y, 644);
+  assert.equal(middle.max.y - 18 - lower.max.y, 208);
+  assert.equal(upper.max.y - 18 - middle.max.y, 208);
+  assert.ok(Math.abs(middle.getSize(new THREE.Vector3()).z - unit.interiorWidth) < 0.001);
+  assert.equal(k.microwave.supportSurface, unit.cabinet.getObjectByName(
+    unit.cabinet.name + ' illuminated shelf 3 solid backing'));
+  assert.equal(upper.max.y, 870, 'The microwave support height stays unchanged');
 });
 
 test('vegetable baskets clear the open glass, carcass, shelves and neighboring baskets throughout travel', () => {
@@ -728,7 +746,7 @@ test('Panasonic rests directly on the existing cabinet top without an extra boar
   assert.equal(k.upperGroup.getObjectByName('500 mm open microwave shelf / far-left end'), undefined);
   const feet = m.appliance.children.filter(mesh => mesh.name === 'Microwave illustrative support foot');
   const platform = new THREE.Box3().setFromObject(m.supportSurface);
-  assert.ok(platform.getSize(new THREE.Vector3()).distanceTo(new THREE.Vector3(389.8, 12, 607.3)) < 0.001);
+  assert.ok(platform.getSize(new THREE.Vector3()).distanceTo(new THREE.Vector3(405.8, 12, 607.3)) < 0.001);
   assert.ok(-platform.max.z >= k.alcoveDisplay.cabinets[0].startD,
     'The smaller rack must stay within the wide bay rather than spread over the neighboring bay');
   assert.equal(feet.length, 4);
@@ -754,7 +772,7 @@ test('centered microwave has a side-mounted socket, real side cutout and unbroke
   const k = fixture(true), m = k.microwave;
   const wood = new THREE.Box3().setFromObject(m.backing);
   const body = new THREE.Box3().setFromObject(m.appliance);
-  assert.ok(wood.getSize(new THREE.Vector3()).distanceTo(new THREE.Vector3(6, 630, 625.3)) < 0.001);
+  assert.ok(wood.getSize(new THREE.Vector3()).distanceTo(new THREE.Vector3(6, 430, 625.3)) < 0.001);
   assert.ok(Math.abs(wood.max.x - k.alcoveDisplay.niche.backX) < 0.001, 'Backing must not pass through the wall');
   assert.ok(Math.abs(wood.min.x - body.max.x - m.rearGapMm) < 0.001);
   assert.equal(m.rearPlanningShortfallMm, m.planningClearancesMm.rear - m.rearGapMm);
@@ -772,11 +790,13 @@ test('centered microwave has a side-mounted socket, real side cutout and unbroke
   const plate = new THREE.Box3().setFromObject(faceplate);
   assert.ok(Math.abs(plate.min.z - side.max.z) < 0.001, 'Mount the socket on the oak side, facing the appliance');
   assert.ok(plate.min.y > body.min.y && plate.max.y < body.max.y, 'Keep the socket at microwave height');
-  const sideRay = new THREE.Raycaster(new THREE.Vector3(2025, 1065, side.max.z + 50), new THREE.Vector3(0, 0, -1));
+  const sideRay = new THREE.Raycaster(new THREE.Vector3(2165, 1065, side.max.z + 50), new THREE.Vector3(0, 0, -1));
   assert.equal(sideRay.intersectObject(m.socketMountingPanel).length, 0, 'The side socket needs a real cutout');
   assert.ok(sideRay.intersectObject(faceplate).length > 0);
-  const sideSolidRay = new THREE.Raycaster(new THREE.Vector3(2125, 1065, side.max.z + 50), new THREE.Vector3(0, 0, -1));
+  const sideSolidRay = new THREE.Raycaster(new THREE.Vector3(2025, 1065, side.max.z + 50), new THREE.Vector3(0, 0, -1));
   assert.ok(sideSolidRay.intersectObject(m.socketMountingPanel).length > 0);
+  assert.ok(plate.min.x > k.alcoveDisplay.niche.frontX && plate.max.x < k.alcoveDisplay.niche.backX,
+    'Position the entire socket within the wall-backed recess, not the unsupported forward projection');
   const support = new THREE.Box3().setFromObject(m.supportSurface);
   assert.ok(Math.abs(body.getCenter(new THREE.Vector3()).z - support.getCenter(new THREE.Vector3()).z) < 0.001,
     'Center the appliance within the wide bay, not the combined 900 mm unit');
@@ -820,7 +840,7 @@ test('Panasonic available planning space stays free of storage and moving doors 
   assert.equal(m.manualClearancesMm, null, 'Do not relabel the old Godrej manual as Panasonic requirements');
   const clear = new THREE.Box3(
     new THREE.Vector3(body.min.x - gap.sides, body.min.y + 0.1, body.min.z - m.sideGapMm),
-    new THREE.Vector3(body.max.x + gap.rear, body.max.y + gap.above, body.max.z + m.nearSideGapMm));
+    new THREE.Vector3(body.max.x + gap.rear, body.max.y + Math.min(gap.above, m.upperStorageGapMm), body.max.z + m.nearSideGapMm));
   const check = () => {
     k.design.updateMatrixWorld(true);
     for (const root of k.design.children) {
@@ -890,7 +910,7 @@ test('the gap becomes full-height cabinet storage, not a cooking-slab extension'
   assert.equal(cooking.min.z, -625, 'The original cooking slab must stop at its original front');
   assert.equal(r.height, 2000);
   for (const y of r.shelfHeights) {
-    const shelf = bounds(r.carcass.getObjectByName('Shallow return shelf ' + y));
+    const shelf = bounds(r.carcass.getObjectByName('Shallow return shelf ' + y + ' solid backing'));
     assert.ok(Math.abs(shelf.getSize(new THREE.Vector3()).x - r.usableDepth) < 0.001);
     assert.ok(shelf.max.x < 2082.8 - 18, 'Storage must not pass through the fixed wall pier');
   }
@@ -909,6 +929,131 @@ test('the gap becomes full-height cabinet storage, not a cooking-slab extension'
   const tallEnd = bounds(r.carcass.getObjectByName('Shallow return fitted side filler -7.4'));
   assert.ok(Math.abs(Math.abs(adjoiningFiller.max.z - tallEnd.min.z) - 2) < 0.001, 'Keep a 2 mm fitting reveal');
   assert.equal(adjoiningFiller.max.y, tallEnd.max.y);
+});
+
+test('shallow glass cabinet has recessed warm lighting at every shelf and roof, following the master', () => {
+  const k = fixture(true), r = k.cookingZone.shallowReturn;
+  const lights = k.cabinetLighting.filter(l => l.parent === r.carcass);
+  assert.equal(lights.length, r.shelfHeights.length + 1);
+  for (const entry of lights) {
+    assert.equal(entry.recessedDepthMm, 6);
+    assert.equal(entry.surface.remainingTimberMm, 12);
+    assert.ok(entry.lights.every(l => l.intensity > 0 && !l.castShadow));
+    const strip = new THREE.Box3().setFromObject(entry.strip);
+    assert.ok(Math.abs(strip.min.y - entry.surface.y) < 0.001);
+  }
+  k.setCabinetDoors(false, true);
+  assert.ok(lights.every(l => l.light.intensity > 0), 'Display lighting remains on behind closed glass');
+  k.cabinetLightingEnabled = false;
+  k.syncCabinetLighting();
+  assert.ok(lights.every(l => l.light.intensity === 0));
+});
+
+test('equal-height neighboring tall glass cabinets have aligned shelves and lighting', () => {
+  const k = fixture(true), narrow = k.alcoveDisplay.cabinets[1], right = k.cookingZone.shallowReturn;
+  assert.equal(narrow.height, right.height);
+  assert.deepEqual([...right.shelfHeights], [...narrow.shelfHeights]);
+  for (const [level, y] of right.shelfHeights.entries()) {
+    const shallow = new THREE.Box3().setFromObject(right.carcass.getObjectByName(
+      'Shallow return shelf ' + y + ' solid backing'));
+    const deep = new THREE.Box3().setFromObject(narrow.cabinet.getObjectByName(
+      narrow.cabinet.name + ' illuminated shelf ' + (level + 1) + ' solid backing'));
+    assert.ok(Math.abs(shallow.min.y - deep.min.y) < 0.001);
+    assert.ok(Math.abs(shallow.max.y - deep.max.y) < 0.001);
+  }
+});
+
+test('both microwave bay shelves reach the oak backing without exposed-wall strips', () => {
+  const k = fixture(true), m = k.microwave, unit = k.alcoveDisplay.cabinets[0];
+  const level = unit.shelfHeights.indexOf(1300) + 1;
+  const shelf = new THREE.Box3().setFromObject(unit.cabinet.getObjectByName(
+    unit.cabinet.name + ' illuminated shelf ' + level + ' solid backing'));
+  const wood = new THREE.Box3().setFromObject(m.backing);
+  assert.ok(Math.abs(shelf.max.x - wood.min.x) < 0.001);
+  assert.equal(wood.max.y, 1300);
+  assert.equal(shelf.max.y - 18, wood.max.y);
+  const support = new THREE.Box3().setFromObject(m.supportSurface);
+  assert.ok(Math.abs(support.max.x - wood.min.x) < 0.001);
+  assert.equal(support.max.y, wood.min.y);
+  assert.equal(m.rearGapMm, 90);
+});
+
+test('open shelf above microwave uses the selected 1300 mm height with deferred ventilation', () => {
+  const k = fixture(true), m = k.microwave, unit = k.alcoveDisplay.cabinets[0];
+  const level = unit.shelfHeights.indexOf(1300) + 1;
+  const shelf = new THREE.Box3().setFromObject(unit.cabinet.getObjectByName(
+    unit.cabinet.name + ' illuminated shelf ' + level + ' solid backing'));
+  const body = new THREE.Box3().setFromObject(m.appliance);
+  assert.equal(shelf.max.y - 18, 1300);
+  assert.equal(shelf.max.y - 18 - body.max.y, 150);
+  assert.ok(Math.abs(1511.6 - shelf.max.y - 193.6) < 0.001);
+  assert.ok(Math.abs(shelf.max.x - new THREE.Box3().setFromObject(m.backing).min.x) < 0.001);
+  assert.equal(m.abovePlanningShortfallMm, m.planningClearancesMm.above - m.upperStorageGapMm);
+  assert.equal(m.ventilationPlanningDeferred, true);
+  assert.equal(m.installationConfirmed, false);
+});
+
+test('two equal glass-front cupboards above microwave retain the selected 150 mm appliance gap', () => {
+  const k = fixture(true), unit = k.alcoveDisplay.cabinets[0];
+  const lower = new THREE.Box3().setFromObject(unit.middleDoor.getObjectByName(unit.cabinet.name + ' middle black-framed door'));
+  const upper = new THREE.Box3().setFromObject(unit.upperDoor.getObjectByName(unit.cabinet.name + ' raised upper black-framed door'));
+  assert.ok(lower.getSize(new THREE.Vector3()).distanceTo(upper.getSize(new THREE.Vector3())) < 0.001);
+  assert.equal(lower.min.y, 1302);
+  assert.ok(Math.abs(upper.min.y - lower.max.y - 4) < 0.001);
+  assert.ok(Math.abs(upper.max.y - 1721.2) < 0.001);
+  assert.equal(k.microwave.upperStorageGapMm, 150);
+});
+
+test('both microwave cupboard doors lift from fixed top edges, including initially open and master controls', () => {
+  for (const initiallyOpen of [false, true]) {
+    const k = fixture(true, initiallyOpen ? '?cabinets=open' : '?cabinets=closed'), unit = k.alcoveDisplay.cabinets[0];
+    for (const [pivot, top, frameName] of [
+      [unit.middleDoor, 1509.6, 'Alcove cabinet 1 middle black-framed door'],
+      [unit.upperDoor, 1721.2, 'Alcove cabinet 1 raised upper black-framed door']
+    ]) {
+      const state = k.cabinetDoors.find(door => door.pivot === pivot);
+      assert.equal(state.motion.property, 'x');
+      assert.equal(pivot.position.y, top);
+      assert.equal(pivot.rotation.y, 0);
+      assert.equal(pivot.rotation.x, initiallyOpen ? -Math.PI / 2 : 0);
+      k.setCabinetDoor(pivot, true, true);
+      k.design.updateMatrixWorld(true);
+      const open = new THREE.Box3().setFromObject(pivot.getObjectByName(frameName));
+      assert.ok(open.max.y <= top + 0.001);
+      assert.ok(open.min.x < 1905 - 180);
+      k.setCabinetDoor(pivot, false, true);
+      assert.equal(pivot.rotation.x, 0);
+      assert.equal(pivot.rotation.y, 0);
+    }
+    k.setCabinetDoors(true, true);
+    assert.equal(unit.upperDoor.rotation.x, -Math.PI / 2);
+    assert.equal(unit.middleDoor.rotation.x, -Math.PI / 2);
+    k.setCabinetDoors(false, true);
+    assert.equal(unit.upperDoor.rotation.x, 0);
+    assert.equal(unit.middleDoor.rotation.x, 0);
+  }
+});
+
+test('left shallow glass cabinet covers the wall strip without changing the access opening', () => {
+  const k = fixture(true), left = k.alcoveLeftReturn;
+  assert.equal(left.width, 186.5);
+  assert.equal(left.height, 1545.4);
+  assert.ok(left.endD < 2120.9 && left.startD > 1930.4);
+  const all = new THREE.Box3().setFromObject(left.cabinet);
+  assert.ok(-all.min.z <= 2120.9 - 2 + 0.001);
+  assert.ok(Math.abs(all.max.y - 1548.9) < 0.001);
+  assert.ok(left.cabinet.getObjectByName('Left return fitted oak head closure'));
+  const back = new THREE.Box3().setFromObject(left.cabinet.getObjectByName('Left return back'));
+  assert.ok(Math.abs(2082.8 - back.max.x - 5) < 0.001);
+  const pane = left.door.getObjectByName('Left return black-framed glass door glass pane');
+  assert.equal(pane.material, k.materials.cabinetGlass);
+  assert.equal(k.cabinetLighting.filter(l => l.parent === left.cabinet).length, 5);
+  k.setCabinetDoor(k.pocketAccess.door, true, true);
+  k.setCabinetDoor(left.door, true, true);
+  assert.equal(k.pocketAccess.door.rotation.y, 0);
+  assert.equal(left.door.rotation.y, -Math.PI / 2);
+  k.setCabinetDoor(k.pocketAccess.door, true, true);
+  assert.equal(left.door.rotation.y, 0);
 });
 
 test('the tall glass door retracts the wide basket before opening and closes before that basket extends', () => {
