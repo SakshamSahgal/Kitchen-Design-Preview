@@ -151,18 +151,18 @@ window.populateKitchenDisplays = function (studio) {
     const cabinet = module(studio.design, {
       name, size: width + ' mm nominal / ' + (width + 43.3).toFixed(1) + ' mm fitted width / ' +
         depth.toFixed(1) + ' mm overall depth / ' + height + ' mm fitted height',
-      note: 'Part of one continuous floor-to-top fitted cabinet, extending into the shallow space beside the cooking slab. The former doubled end-panel void is reclaimed as 43.3 mm additional usable shelf width: the carcass uses one outer side, with widened floors, shelves, backs and roofs and no exposed filler channel. The remaining wide basket and wooden front now fill the wider opening with 5 mm front clearances and equal fitted mounting blocks; the narrow basket is removed. The wire body, base and runners are widened together; compatible basket availability or custom fabrication must be confirmed. Its stepped top follows the unchanged room. The microwave rests on the existing cabinet top: the added board and projecting ledge are removed. The microwave front remains open, with unbroken oak wall backing and a side-mounted socket with a real side-panel opening. The narrow 300 mm cabinet is one continuous full-height unit, enclosing the microwave near side. It has one uninterrupted black-framed glass door from 152 to 1998 mm, no separate upper door or horizontal front joint, and five evenly spaced illuminated shelves forming six equal-clear-height compartments. Ventilation planning is deferred, not approved for installation. Only the wide microwave-base vegetable drawer remains, with a fitted 597.3 mm front, a wider wire basket and centered runners; depth and travel remain 300 mm. The narrow tall cabinet has no vegetable drawer or runner hardware. The 600 mm bay has twin lower glass leaves. Neighboring lower leaves coordinate to prevent a handle/glass clash. Confirm appliance installation, actual feet, top-panel loads, tall fixings and hardware before manufacture.',
+      note: 'Continuous fitted storage beside the cooking slab, reclaiming 43.3 mm of former end-panel void with widened floors, backs, shelves and roofs. Stepped tops follow the original architecture. The microwave bay has no redundant left divider or black bar between 870 and 1300 mm: the adjacent left glass cabinet retains its side. A 6 mm oak plate covers only the exposed wall farther back, with the socket on its face and no original wall cut. Lower and upper cupboard sides remain, with the microwave on its existing support top and no added ledge. Twin lower glass leaves coordinate with their neighbors; both equal upper glass fronts lift from top hinges. The narrow 300 mm cabinet has one continuous glass leaf from 152 to 1998 mm, five evenly spaced illuminated shelves and six equal-clear-height compartments aligned with the right shallow cabinet. Only the wide vegetable basket remains, with a 597.3 mm front, 5 mm side gaps, widened body and centered runners; depth and travel remain 300 mm. Compatible hardware or custom fabrication must be confirmed. Ventilation and electrical installation remain unapproved. Confirm manufacturer requirements, actual feet, panel loads, glass, fixings and hinges before manufacture.',
       bounds: [frontX - width - 45.3, startD - 45.3, 0, depth + width + 45.3, width + 90.6, height], cabinet: true
     });
     cabinet.position.set(frontX, 0, -endD);
     cabinet.rotation.y = -Math.PI / 2;
     cabinet.userData.glazedDisplay = true;
     box(cabinet, name + ' recessed plinth', 0, 40, 0, width, depth - 58, 150, 'black');
-    box(cabinet, name + ' scribe plinth', index ? width : -45.3, 40, 0, 45.3, depth - 58, 150, 'black');
+    box(cabinet, name + ' scribe plinth', index ? width : -43.3, 40, 0, index ? 45.3 : 43.3, depth - 58, 150, 'black');
     const upperDivider = (1300 + height) / 2;
     const sections = index ? [[150, height]] : [[150, 870], [1300, height]];
     for (const [side, x] of sidePositions.entries()) {
-      const continuous = side === (index ? 1 : 0);
+      const continuous = index && side === 1;
       for (const [section, [bottom, top]] of (continuous ? [[150, height]] : sections).entries()) {
         box(cabinet, name + (side ? ' right side' : ' left side') + (section ? ' upper' : ''),
           x, 20, bottom, 18, depth - 20, top - bottom, 'cabinetWood');
@@ -429,17 +429,18 @@ window.populateKitchenDisplays = function (studio) {
     window.buildHoodDuct(studio);
     window.buildAlcoveMicrowave(studio);
     window.buildAlcoveLeftReturn(studio);
+    window.buildAlcoveUpperReturn(studio);
   }
 };
 
 window.buildAlcoveLeftReturn = function (studio) {
   const { box, module, glazedSlopingDoor, routedRectPanel } = studio;
-  const width = 186.5, depth = 172.8, height = 1545.4;
+  const width = 190.5, depth = 172.8, height = 1545.4;
   const cabinet = module(studio.design, {
     name: 'Shallow left glass cabinet / existing access pier',
     size: width + ' mm fitted width / ' + depth + ' mm depth / ' + height + ' mm fitted height',
     note: 'Shallow black-framed glass storage fitted only between the microwave cabinet and the raised wall. Its left boundary stops 2 mm before the raised wall face at D2120.9; height stops 4 mm below the original beam underside at 1549.4 mm. A fitted oak head closure fills the top reveal without entering the beam. Four illuminated shelves use 134.8 mm clear depth. Coordinated opening preserves the existing sloped access door. No original wall or opening is altered. Verify glass, anchors, hinges and loads before manufacture.',
-    bounds: [1690, 1930.4, 0, 392.8, 188.5, 1548.9], cabinet: true
+    bounds: [1690, 1926.4, 0, 392.8, 192.5, 1548.9], cabinet: true
   });
   cabinet.position.set(1905, 0, -2118.9);
   cabinet.rotation.y = -Math.PI / 2;
@@ -468,7 +469,7 @@ window.buildAlcoveLeftReturn = function (studio) {
   studio.registerCabinetDoor(door, -Math.PI / 2);
   studio.registerCabinetInterlock(door, studio.pocketAccess.door);
   studio.alcoveLeftReturn = { cabinet, door, width, depth, height, usableDepth: depth - 38,
-    shelfHeights, startD: 1932.4, endD: 2118.9, wallFittingGapMm: 5,
+    shelfHeights, startD: 1928.4, endD: 2118.9, wallFittingGapMm: 5,
     raisedWallClearanceMm: 2, overheadClearanceMm: 0.5, installationConfirmed: false };
 };
 
@@ -480,7 +481,7 @@ window.buildAlcoveMicrowave = function (studio) {
   const station = module(studio.design, {
     name: 'Panasonic 25 L on existing cabinet top / no added shelf',
     size: '472 W x 378 D x 280 H mm appliance / existing 870 mm-high cabinet top / no extra or projecting board',
-    note: 'The added 30 mm board and its projecting lip are removed completely. The Panasonic rests directly on the existing cabinet top at 870 mm, moved 4 mm inward toward the wall. All four illustrative feet remain fully supported. The main casing projects 0.2 mm past the closed cabinet front; the door and handle extend farther, up to 42.2 mm overall. The appliance is recentered in the wider fitted bay, with 67.65 mm to the far side and 85.65 mm to the extended narrow cabinet on the near side. Its near side is no longer open. Matching 6 mm oak backing is unbroken; the accessible socket and plug are on the oak side panel at microwave height. Rear space is 96 mm to the wall and 90 mm to the backing. Ventilation planning remains deferred, not approved; verify the exact manual, actual feet, loads and electrics before fabrication.',
+    note: 'The redundant left divider and black bar remain removed. A 6 mm oak plate covers only the exposed side wall from 870 to 1300 mm, joining the oak rear backing; the switchboard sits on its face with a cutout in the wood only. No original wall is cut. The neighboring shallow glass cabinet retains its own side. The Panasonic stays centered on the original 870 mm-high cabinet top, with supported illustrative feet and no added ledge. Casing projection is 0.2 mm; handle projection 42.2 mm. Far-side cladding clearance is 81.65 mm (87.65 mm to the wall), near partition clearance 85.65 mm, rear wall clearance 96 mm and rear backing clearance 90 mm. Ventilation, electrical mounting and support loads require site and manufacturer confirmation before installation.',
     bounds: [1380, 939.8, 870, 956.8, 990.6, 630]
   });
   station.position.copy(cabinet.position);
@@ -544,40 +545,46 @@ window.buildAlcoveMicrowave = function (studio) {
   box(door, 'Microwave vertical door handle', 344, -36, 24, 24, 26, 242, 'microwaveSteel');
   const socket = new THREE.Group();
   socket.name = 'Accessible microwave switched socket - provisional';
-  socket.position.set(interiorStartX + 4, 1020, -220);
-  socket.rotation.y = Math.PI / 2;
-  station.add(socket);
-  box(socket, 'Microwave earthed switched socket faceplate', 0, 0, 0, 80, 4, 90, 'socketWhite');
-  box(socket, 'Microwave socket switch', 56, -4, 54, 16, 4, 26, 'socketWhite');
-  box(socket, 'Microwave inserted power plug', 16, -20, 10, 30, 20, 38, 'black');
-  const socketMountingPanel = cabinet.getObjectByName(cabinet.name + ' left side');
-  const sideShape = new THREE.Shape();
-  sideShape.moveTo(20, 150);
-  sideShape.lineTo(depth, 150);
-  sideShape.lineTo(depth, 1723.2);
-  sideShape.lineTo(20, 1723.2);
-  sideShape.closePath();
+  const socketWallX = station.position.z * -1 - studio.alcoveDisplay.niche.endD;
+  const sideCladdingThickness = 6;
+  const sideCladdingShape = new THREE.Shape();
+  const sideCladdingFrontD = studio.alcoveDisplay.niche.frontX - station.position.x;
+  sideCladdingShape.moveTo(sideCladdingFrontD, shelfTop);
+  sideCladdingShape.lineTo(backingFrontD, shelfTop);
+  sideCladdingShape.lineTo(backingFrontD, 1300);
+  sideCladdingShape.lineTo(sideCladdingFrontD, 1300);
+  sideCladdingShape.closePath();
   const socketOpening = new THREE.Path();
   socketOpening.moveTo(226, 1026);
   socketOpening.lineTo(226, 1104);
   socketOpening.lineTo(294, 1104);
   socketOpening.lineTo(294, 1026);
   socketOpening.closePath();
-  sideShape.holes.push(socketOpening);
-  const sideGeometry = new THREE.ExtrudeGeometry(sideShape, { depth: 18, bevelEnabled: false });
-  const sideUv = sideGeometry.attributes.uv;
-  for (let i = 0; i < sideUv.count; i++) sideUv.setXY(i, sideUv.getX(i) / 400, sideUv.getY(i) / 1000);
-  sideGeometry.rotateY(Math.PI / 2);
-  sideGeometry.translate(interiorStartX - 18, 0, 0);
-  socketMountingPanel.geometry.dispose();
-  socketMountingPanel.geometry = sideGeometry;
-  socketMountingPanel.position.set(0, 0, 0);
-  socketMountingPanel.userData.exactClearance = true;
+  sideCladdingShape.holes.push(socketOpening);
+  const sideCladdingGeometry = new THREE.ExtrudeGeometry(sideCladdingShape, {
+    depth: sideCladdingThickness, bevelEnabled: false
+  });
+  const sideCladdingUv = sideCladdingGeometry.attributes.uv;
+  for (let i = 0; i < sideCladdingUv.count; i++) sideCladdingUv.setXY(i,
+    sideCladdingUv.getX(i) / 400, sideCladdingUv.getY(i) / 1000);
+  sideCladdingGeometry.rotateY(Math.PI / 2);
+  sideCladdingGeometry.translate(socketWallX, 0, 0);
+  const sideCladding = new THREE.Mesh(sideCladdingGeometry, materials.cabinetWood);
+  sideCladding.name = 'Microwave exposed side wall 6 mm oak cladding';
+  sideCladding.castShadow = sideCladding.receiveShadow = true;
+  sideCladding.userData.exactClearance = true;
+  station.add(sideCladding);
+  socket.position.set(socketWallX + sideCladdingThickness + 4, 1020, -220);
+  socket.rotation.y = Math.PI / 2;
+  station.add(socket);
+  box(socket, 'Microwave earthed switched socket faceplate', 0, 0, 0, 80, 4, 90, 'socketWhite');
+  box(socket, 'Microwave socket switch', 56, -4, 54, 16, 4, 26, 'socketWhite');
+  box(socket, 'Microwave inserted power plug', 16, -20, 10, 30, 20, 38, 'black');
   const backingShape = new THREE.Shape();
-  backingShape.moveTo(interiorStartX, 870);
+  backingShape.moveTo(socketWallX + sideCladdingThickness, 870);
   backingShape.lineTo(600, 870);
   backingShape.lineTo(600, 1300);
-  backingShape.lineTo(interiorStartX, 1300);
+  backingShape.lineTo(socketWallX + sideCladdingThickness, 1300);
   backingShape.closePath();
   const backingGeometry = new THREE.ExtrudeGeometry(backingShape, { depth: backingThickness, bevelEnabled: false });
   const backingUv = backingGeometry.attributes.uv;
@@ -590,8 +597,9 @@ window.buildAlcoveMicrowave = function (studio) {
   station.add(backing);
   const cablePath = new THREE.CurvePath(), cablePoints = [
     [appliance.position.x + 187, 920, -335.8], [appliance.position.x + 187, 920, -(depth - 62)],
-    [interiorStartX + 34, 920, -(depth - 62)], [interiorStartX + 34, 1045, -251],
-    [interiorStartX + 24, 1045, -251]
+    [socketWallX + sideCladdingThickness + 38, 920, -(depth - 62)],
+    [socketWallX + sideCladdingThickness + 38, 1045, -251],
+    [socketWallX + sideCladdingThickness + 28, 1045, -251]
   ].map(p => new THREE.Vector3(...p));
   for (let i = 1; i < cablePoints.length; i++) cablePath.add(new THREE.LineCurve3(cablePoints[i - 1], cablePoints[i]));
   const cord = new THREE.Mesh(new THREE.TubeGeometry(cablePath, 64, 2.5, 8, false), materials.black);
@@ -602,7 +610,7 @@ window.buildAlcoveMicrowave = function (studio) {
   let open = false;
   const action = studio.registerAction(door, {
     id: 'microwave', label: 'Microwave door',
-    note: 'Panasonic NN-ST310QBFG, 25 L solo countertop model in black with silver handle. The 472 x 378 x 280 mm envelope, 288 mm turntable and 11.4 kg mass follow Panasonic; cavity, controls, vents and feet are illustrative. Oak wall backing leaves 90 mm behind the appliance, 10 mm short of the provisional 100 mm reservation. The recentered appliance leaves 67.65 mm to the single outer oak side, 7.35 mm short of the provisional side reservation; the socket and plug are on that side panel at appliance height. The extended narrow glass cabinet leaves 85.65 mm on the near side and removes the provisional open-side reservation. Ventilation planning is deferred; the exact manual, backing/enclosure suitability, support loads and electrics must be confirmed before installation.',
+    note: 'Panasonic NN-ST310QBFG, 25 L black solo microwave with silver handle. The 472 x 378 x 280 mm envelope, 288 mm turntable and 11.4 kg mass follow Panasonic; controls, vents, cavity and feet are illustrative. The redundant left divider remains removed. The side switchboard mounts on a 6 mm oak wall-covering plate, not a projecting divider. Far-side cladding clearance is 81.65 mm, near-side clearance 85.65 mm, rear backing clearance 90 mm and overhead shelf clearance 150 mm. Rear and overhead gaps remain short of provisional planning reservations; no installation approval. Verify the manual, cladding/enclosure, electrical mounting, actual feet and support loads before manufacture.',
     getOpen: () => open,
     setOpen: (value, immediate = false) => {
       open = value;
@@ -610,7 +618,9 @@ window.buildAlcoveMicrowave = function (studio) {
     }
   });
   studio.microwave = {
-    cabinet, station, platform: null, supportSurface, supports, appliance, door, action, socket, socketMountingPanel, cord, backing,
+    cabinet, station, platform: null, supportSurface, supports, appliance, door, action, socket,
+    socketMountingPanel: sideCladding, sideCladding, sideCladdingThicknessMm: sideCladdingThickness,
+    socketWallD: studio.alcoveDisplay.niche.endD, cord, backing,
     backingThicknessMm: backingThickness, rearPlanningShortfallMm: backingThickness + 4,
     ventilationPlanningDeferred: true,
     width: interiorWidth, depth: backingFrontD - 20, bottom: 852, shelfTop, platformFrontX: 1905,
@@ -618,9 +628,11 @@ window.buildAlcoveMicrowave = function (studio) {
     topGapMm: 1727.2 - shelfTop - 280, upperStorageGapMm: 1300 - shelfTop - 280,
     abovePlanningShortfallMm: 150, openShelfHeightMm: 1300, openShelfStorageClearHeightMm: 193.6,
     upperCupboardHeightMm: 211.6, upperCupboardDividerHeightMm: 1511.6,
-    rearGapMm: 90, sideGapMm: (interiorWidth - 472) / 2, sideWallGapMm: 87.65, openSideClearanceMm: 0,
+    rearGapMm: 90, sideGapMm: appliance.position.x - socketWallX - sideCladdingThickness,
+    sideWallGapMm: 87.65, openSideClearanceMm: 0,
     nearSideGapMm: 600 - appliance.position.x - 472, openSideAvailable: false,
-    sidePlanningShortfallMm: 75 - (interiorWidth - 472) / 2, socketLocation: 'Oak side panel beside the microwave at appliance height',
+    sidePlanningShortfallMm: Math.max(0, 75 - (appliance.position.x - socketWallX - sideCladdingThickness)),
+    socketLocation: 'On 6 mm oak cladding against the existing side wall; no added divider',
     rearWallGapMm: 96,
     clearAisleMm: 1862.8 - 426.8, platformProjectionMm: 0,
     applianceProjectionMm: 42.2, casingProjectionMm: 0.2,
@@ -634,6 +646,75 @@ window.buildAlcoveMicrowave = function (studio) {
     hobSeparationConfirmed: false, shelfLoadRatingConfirmed: false, electricalInstallationConfirmed: false
   };
   studio.alcoveDisplay.appliance = studio.microwave;
+};
+
+window.buildAlcoveUpperReturn = function (studio) {
+  const { box, module, glazedSlopingDoor, routedRectPanel } = studio;
+  const wide = studio.alcoveDisplay.cabinets[0];
+  const bottom = wide.height, height = 2000, depth = wide.depth, width = 450;
+  const taper = 0.625, sideWidth = 18 * Math.hypot(1, taper);
+  const leftAt = d => taper * (d - 20);
+  const cabinet = module(studio.design, {
+    name: 'Tapered glass cupboard above microwave storage',
+    size: '450 mm front / tapered left side / 427.8 mm full depth / 276.8 mm fitted height',
+    note: 'Additional full-depth glass cupboard above the microwave storage, with its top level at 2000 mm beside the tall glass cabinet. The 450 mm front narrows towards the back, following the original diagonal overhead wall without entering it. Its 427.8 mm depth reaches the rear wall with the same 4 mm fitting clearance as the cabinet below. It reuses that cabinet roof as its floor. One top-hinged black-framed glass door, 389.8 mm maximum usable depth, 258.8 mm clear height and recessed warm roof lighting. Verify tapered fabrication, fixings, support loads and lift hardware before manufacture.',
+    bounds: [1450, 1283.1, bottom, 886.8, 454, height - bottom], cabinet: true
+  });
+  cabinet.position.set(wide.cabinet.position.x, 0, -(wide.startD + width));
+  cabinet.rotation.copy(wide.cabinet.rotation);
+  cabinet.userData.glazedDisplay = true;
+  const planPanel = (name, points, y, h, material) => {
+    const shape = new THREE.Shape();
+    points.forEach(([x, d], i) => i ? shape.lineTo(x, d) : shape.moveTo(x, d));
+    shape.closePath();
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
+    const uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 400, uv.getY(i) / 1000);
+    geometry.rotateX(-Math.PI / 2);
+    geometry.translate(0, y, 0);
+    const mesh = new THREE.Mesh(geometry, studio.materials[material]);
+    mesh.name = name;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.userData.exactClearance = true;
+    cabinet.add(mesh);
+    return mesh;
+  };
+  planPanel('Upper shallow cupboard tapered left side',
+    [[0, 20], [sideWidth, 20], [leftAt(depth) + sideWidth, depth], [leftAt(depth), depth]],
+    bottom, height - bottom, 'cabinetWood');
+  box(cabinet, 'Upper shallow cupboard right side', width - 18, 20, bottom,
+    18, depth - 20, height - bottom, 'cabinetWood');
+  planPanel('Upper shallow cupboard tapered back',
+    [[leftAt(depth - 18) + sideWidth, depth - 18], [width - 18, depth - 18],
+      [width - 18, depth], [leftAt(depth) + sideWidth, depth]],
+    bottom, height - 18 - bottom, 'cabinetInterior');
+  const roofSplitX = leftAt(depth) + sideWidth + 10;
+  planPanel('Upper shallow cupboard tapered roof',
+    [[sideWidth, 20], [roofSplitX, 20], [roofSplitX, depth - 18], [leftAt(depth - 18) + sideWidth, depth - 18]],
+    height - 18, 18, 'cabinetInterior');
+  cabinet.updateWorldMatrix(true, false);
+  const target = cabinet.localToWorld(new THREE.Vector3((roofSplitX + width - 18) / 2, bottom + 80, -100));
+  routedRectPanel(cabinet, 'Upper shallow cupboard roof',
+    { x: roofSplitX, d: 20, y: height - 18, w: width - 18 - roofSplitX, depth: depth - 38, h: 18 },
+    { x: roofSplitX + 20, d: 48, w: width - 58 - roofSplitX, depth: 12 },
+    { intensity: 1.2, emitterFractions: [0.5], castShadow: false, distance: 650, angle: 1.15, target });
+  const door = new THREE.Group();
+  door.name = 'Upper shallow cupboard top glass hinge';
+  door.position.set(0, height - 2, 0);
+  cabinet.add(door);
+  const leaf = new THREE.Group();
+  leaf.position.y = -(height - 2);
+  door.add(leaf);
+  glazedSlopingDoor(leaf, 'Upper shallow cupboard black-framed door', width, bottom + 2, () => height - 2);
+  const pull = leaf.getObjectByName('Upper shallow cupboard black-framed door bronze pull');
+  pull.position.set(width / 2, bottom + 35, pull.position.z);
+  pull.rotation.z = Math.PI / 2;
+  studio.registerCabinetDoor(door, -Math.PI / 2, 'x');
+  studio.alcoveUpperReturn = { cabinet, door, bottom, top: height, height: height - bottom,
+    width, depth, tapered: true, taper, backWidth: width - leftAt(depth),
+    usableDepth: depth - 38, clearHeight: height - 18 - bottom,
+    floor: wide.cabinet.getObjectByName(wide.cabinet.name + ' illuminated shelf 6 solid backing'),
+    installationConfirmed: false };
 };
 
 window.hoodDuctHeightAt = function (studio, x) {
