@@ -240,6 +240,7 @@
         sink: { eye: [1300, 1730, -1550], target: [100, 950, -1016] },
         'window-light': { eye: [1450, 1450, -1280], target: [-15, 1370, -1003], fov: 56 },
         cooking: { eye: [1900, 1650, -1800], target: [980, 1030, -360], fov: 66 },
+        bottles: { eye: [1250, 1100, -1550], target: [1000, 470, -400], fov: 66 },
         prep: { eye: [1300, 950, -1450], target: [1705, 480, -320], fov: 44 },
         return: { eye: [350, 1250, -1520], target: [1940, 1080, -1100], fov: 74 },
         microwave: { eye: [850, 1350, -1690], target: [2000, 1100, -1575], fov: 60 },
@@ -249,9 +250,9 @@
         'alcove-alignment': { eye: [1000, 1300, -1650], target: [1870, 800, -1000], fov: 76 },
         vegetables: { eye: [1000, 750, -1400], target: [1850, 350, -1435], fov: 60 },
         uppers: { eye: [1350, 1600, -1800], target: [1350, 1500, -250], fov: 75 },
-        purifier: { eye: [450, 980, -450], target: [285, 1358, -204], fov: 70 },
-        'purifier-front': { eye: [650, 1640, -1300], target: [180, 1640, -390], fov: 48 },
-        services: { eye: [950, 1570, -1450], target: [140, 1430, -430], fov: 66 },
+        purifier: { eye: [450, 980, -550], target: [230, 1358, -285], fov: 70 },
+        'purifier-front': { eye: [700, 1640, -1300], target: [230, 1640, -390], fov: 48 },
+        services: { eye: [1000, 1570, -1450], target: [230, 1510, -235], fov: 66 },
         connections: { eye: [300, 1850, -1100], target: [175, 1735, -185], fov: 55 },
         duct: { eye: [650, 1740, -1600], target: [650, 1810, -210], fov: 67 },
         exhaust: { eye: [-1250, 2200, -700], target: [-254, 1760, -300], fov: 55 },
@@ -288,7 +289,8 @@
         }
       } catch (_) { /* A fresh preview has no saved camera. */ }
     }
-    if (parameters.get('labels') === '0') { $('labels').checked = false; labels.visible = false; }
+    $('labels').checked = parameters.get('labels') === '1';
+    labels.visible = $('labels').checked;
     if (parameters.get('uppers') === '0') { $('uppers').checked = false; upperGroup.visible = false; }
     window.bindKitchenInteractions(studio, camera, renderer.domElement);
     const auditMeshCache = new WeakMap(), auditPairCache = new WeakMap();

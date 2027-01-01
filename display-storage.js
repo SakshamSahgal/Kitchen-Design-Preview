@@ -363,6 +363,8 @@ window.populateKitchenDisplays = function (studio) {
     vegetableBasketCount: cabinets.reduce((total, unit) => total + unit.baskets.length, 0), vegetableRunnerInstallationConfirmed: false,
     vegetableVentilationConfirmed: false
   };
+  if (studio.cookingZone) studio.cookingZone.shallowReturn.sharedDivider =
+    cabinets[1].cabinet.getObjectByName('Alcove cabinet 2 right side');
   studio.registerCabinetInterlock(cabinets[0].door, studio.pocketAccess.door);
   studio.registerCabinetInterlock(cabinets[0].secondDoor, cabinets[1].door);
   if (new URLSearchParams(location.search).get('baskets') === 'open') {
@@ -370,9 +372,9 @@ window.populateKitchenDisplays = function (studio) {
   }
   const upperLayout = [
     { left: 1805, width: 250 },
-    { left: 1505, width: 300 },
-    { left: 605, width: 300 },
-    { left: 355, width: 250 }
+    { left: 1555, width: 250 },
+    { left: 705, width: 250 },
+    { left: 455, width: 250 }
   ];
   studio.upperCabinets = upperLayout.map(({ left, width }, index) => {
     const height = 300, role = 'Wall storage';
@@ -407,7 +409,6 @@ window.populateKitchenDisplays = function (studio) {
       { intensity: 1.8, emitterFractions: [0.5], castShadow: false, distance: 750, angle: 1.25, target });
     if (ductRoofPocket) {
       box(cabinet, name + ' notched roof rear rail', 18, 280, 1982, width - 36, 102, 18, 'cabinetInterior');
-      box(cabinet, name + ' notched roof end', 225, 110, 1982, width - 243, 170, 18, 'cabinetInterior');
     }
     dish(cabinet, 'plates', width / 2, 160, bottom + 18, 86, 5);
     const door = new THREE.Group();
@@ -424,7 +425,7 @@ window.populateKitchenDisplays = function (studio) {
   });
   const end = studio.upperCabinets[0];
   box(end.cabinet, 'Upper-run 22.8 mm wall fitting scribe', -22.8, 0, end.bottom, 22.8, 18, end.height, 'cabinetWood');
-  window.buildSidewaysPurifierCabinet(studio);
+  window.buildFrontFacingPurifierCabinet(studio);
   if (studio.cookingZone) {
     window.buildHoodDuct(studio);
     window.buildAlcoveMicrowave(studio);
@@ -757,33 +758,32 @@ window.addHoodDuctSide = function (studio, parent, name, x, bottom, height) {
   return panel;
 };
 
-window.buildSidewaysPurifierCabinet = function (studio) {
+window.buildFrontFacingPurifierCabinet = function (studio) {
   const { box, module, materials, routedRectPanel } = studio;
-  const name = '350 mm sideways Aquaguard enclosure';
+  const name = '450 mm front-facing Aquaguard enclosure';
   const cabinet = module(studio.upperGroup, {
-    name, size: '350 x 720 x 400 mm / separate overhead chimney duct chase',
-    note: '720 mm enclosure with the supplied upright, sideways 340 W x 220 D x 460 H mm appliance lowered 120 mm. One full-height opaque service door gives access to the purifier and duct without a horizontal seam. The wall-side hinge has a proposed 86-degree opening restrictor to clear the wall and adjacent upper door. A divider separates the purifier from the duct, with a dry side gap for the power cable. Drinking-water access remains only through the 110 x 160 mm underside opening. Verify hinge hardware, appliance servicing, heat separation, fixings, full-water load and all installation requirements before manufacture.',
-    bounds: [5, 5, 1280, 350, 400, 720], cabinet: true
+    name, size: '450 x 720 x 400 mm / separate overhead chimney duct chase',
+    note: '720 mm enclosure with the supplied upright, front-facing 340 W x 220 D x 460 H mm appliance lowered 120 mm. The real 110 x 160 mm underside opening is centred under its spout. Rear mounting supports and rear service connections follow the new orientation; the accessible inlet valve is on the right-side wall. One full-height opaque service door gives access to the purifier and duct without a horizontal seam. The wall-side hinge has a proposed 86-degree opening restrictor to clear the wall and adjacent upper door. A divider separates the purifier from the duct, with a dry side gap for the power cable. Verify hinge hardware, appliance servicing, heat separation, fixings, full-water load and all installation requirements before manufacture.',
+    bounds: [5, 5, 1280, 450, 400, 720], cabinet: true
   });
   cabinet.position.set(355, 0, -405);
   cabinet.rotation.y = Math.PI;
   window.addHoodDuctSide(studio, cabinet, name + ' right side', 332, 1280, 720);
-  box(cabinet, name + ' back', 18, 382, 1298, 314, 18, 684, 'cabinetInterior');
-  window.addHoodDuctSide(studio, cabinet, name + ' left side', 0, 1280, 720);
+  box(cabinet, name + ' back', -82, 382, 1298, 414, 18, 684, 'cabinetInterior');
+  window.addHoodDuctSide(studio, cabinet, name + ' left side', -100, 1280, 720);
 
   const door = new THREE.Group();
   door.name = 'Aquaguard front service door hinge';
   door.position.x = 350;
   cabinet.add(door);
-  box(door, 'Aquaguard opaque front service door', -348, 0, 1282, 346, 18, 716, 'cabinetWood');
-  box(door, 'Aquaguard front service door pull', -337, -10, 1548, 8, 10, 64, 'cabinetHardware');
+  box(door, 'Aquaguard opaque front service door', -448, 0, 1282, 446, 18, 716, 'cabinetWood');
+  box(door, 'Aquaguard front service door pull', -437, -10, 1548, 8, 10, 64, 'cabinetHardware');
   studio.registerCabinetDoor(door, 86 * Math.PI / 180);
 
   materials.purifierBody = new THREE.MeshStandardMaterial({ color: 0xf1f2ef, roughness: 0.35 });
   const appliance = new THREE.Group();
-  appliance.name = 'Aquaguard - upright 90 degree plan rotation';
-  appliance.position.set(175, -172, -201);
-  appliance.rotation.y = -Math.PI / 2;
+  appliance.name = 'Aquaguard - upright front-facing orientation';
+  appliance.position.set(125, -172, -216.5);
   cabinet.add(appliance);
   box(appliance, 'Purifier upper body within supplied overall envelope', -170, -80, 1555, 340, 190, 375, 'purifierBody');
   box(appliance, 'Purifier lower rear body', -170, -10, 1470, 340, 120, 85, 'purifierBody');
@@ -793,17 +793,18 @@ window.buildSidewaysPurifierCabinet = function (studio) {
   box(appliance, 'Purifier dispensing recess back', -45, -11, 1470, 90, 1, 85, 'black');
   box(appliance, 'Purifier dispensing neck', -5, -90, 1542, 10, 10, 13, 'metal');
   const spout = box(appliance, 'Purifier dispensing spout', -5, -110, 1530, 10, 27, 12, 'metal');
-  box(cabinet, 'Provisional purifier mounting plate', 324, 60, 1640, 8, 280, 80, 'metal');
-  for (const d of [90, 312]) {
-    box(cabinet, 'Provisional purifier stand-off ' + d, 285, d, 1680, 47, 20, 20, 'metal');
+  box(cabinet, 'Provisional purifier rear mounting plate', -15, 374, 1640, 280, 8, 80, 'metal');
+  for (const x of [-5, 235]) {
+    box(cabinet, 'Provisional purifier rear stand-off ' + x, x, 326.5, 1680, 20, 47.5, 20, 'metal');
   }
   cabinet.updateWorldMatrix(true, true);
-  box(cabinet, 'Purifier bottom front rail', 18, 20, 1280, 314, 101, 18, 'cabinetInterior');
+  box(cabinet, 'Purifier bottom front rail', -82, 20, 1280, 414, 20, 18, 'cabinetInterior');
+  box(cabinet, 'Purifier bottom left of dispensing opening', -82, 40, 1280, 152, 160, 18, 'cabinetInterior');
   const rearFloor = new THREE.Shape();
-  rearFloor.moveTo(18, 281);
-  rearFloor.lineTo(332, 281);
+  rearFloor.moveTo(-82, 200);
+  rearFloor.lineTo(332, 200);
   rearFloor.lineTo(332, 382);
-  rearFloor.lineTo(18, 382);
+  rearFloor.lineTo(-82, 382);
   rearFloor.closePath();
   const pipeHole = new THREE.Path();
   pipeHole.absarc(310, 350, 6.5, 0, Math.PI * 2, true);
@@ -819,28 +820,28 @@ window.buildSidewaysPurifierCabinet = function (studio) {
   rearPanel.userData.exactClearance = true;
   cabinet.add(rearPanel);
   routedRectPanel(cabinet, name + ' underside worktop LED',
-    { x: 128, d: 121, y: 1280, w: 204, depth: 160, h: 18 },
-    { x: 169, d: 161, w: 12, depth: 80 },
+    { x: 180, d: 40, y: 1280, w: 152, depth: 160, h: 18 },
+    { x: 250, d: 80, w: 12, depth: 80 },
     { intensity: 2.5, emitterFractions: [0.5], castShadow: false, distance: 1100, angle: 1.15,
       target: new THREE.Vector3(180, 930, -480), getOpen: () => true });
-  const target = cabinet.localToWorld(new THREE.Vector3(65, 1330, -201));
+  const target = cabinet.localToWorld(new THREE.Vector3(125, 1330, -120));
   routedRectPanel(cabinet, name + ' underside opening LED',
-    { x: 18, d: 101, y: 1400, w: 24, depth: 200, h: 18 },
-    { x: 24, d: 121, w: 12, depth: 160 },
+    { x: 80, d: 80, y: 1344, w: 24, depth: 100, h: 18 },
+    { x: 86, d: 100, w: 12, depth: 60 },
     { intensity: 1.4, emitterFractions: [0.5], castShadow: false, distance: 500, angle: 1.1, target,
       getOpen: () => true });
   routedRectPanel(cabinet, name + ' interior LED',
-    { x: 18, d: 20, y: 1775, w: 278, depth: 362, h: 18 },
-    { x: 38, d: 50, w: 238, depth: 12 },
+    { x: -82, d: 20, y: 1775, w: 378, depth: 362, h: 18 },
+    { x: -62, d: 50, w: 338, depth: 12 },
     { intensity: 1.8, emitterFractions: [0.5], castShadow: false, distance: 750, angle: 1.25, target,
       getOpen: () => studio.cabinetDoors.some(d => d.pivot === door && d.open) });
-  box(cabinet, 'Aquaguard duct-chase roof', 18, 20, 1982, 314, 362, 18, 'cabinetInterior');
+  box(cabinet, 'Aquaguard duct-chase roof', -82, 20, 1982, 414, 362, 18, 'cabinetInterior');
   studio.waterPurifierCabinet = {
-    cabinet, door, appliance, spout, left: 5, width: 350, height: 720, depth: 400,
+    cabinet, door, appliance, spout, left: 5, width: 450, height: 720, depth: 400,
     applianceDropMm: 120,
-    applianceDimensionsMm: [340, 220, 460], installedFootprintMm: [220, 340],
-    orientation: 'upright, quarter-turn in plan',
-    dispensingOpening: { x: 18, d: 121, width: 110, depth: 160, bottom: 1280, top: 1298 },
+    applianceDimensionsMm: [340, 220, 460], installedFootprintMm: [340, 220],
+    orientation: 'upright, front-facing',
+    dispensingOpening: { x: 70, d: 40, width: 110, depth: 160, bottom: 1280, top: 1298 },
     installationConfirmed: false
   };
   window.buildPurifierServices(studio);
@@ -908,32 +909,32 @@ window.buildPurifierServices = function (studio) {
   }
   const plug = box(socket, 'Aquaguard inserted power plug', 234, 350, 1916, 32, 24, 38, 'purifierSocket');
   const powerConnector = connector(cabinet, 'Aquaguard appliance power connection - provisional',
-    [290, 1590, -340], 5, 10, 'x', 'black');
+    [200, 1590, -331.5], 5, 10, 'z', 'black');
   const cord = tube(cabinet, 'Aquaguard power cord in dry side service gap', [
     [250, 1916, -362], [250, 1900, -362], [310, 1888, -360],
-    [310, 1600, -360], [310, 1590, -340], [295, 1590, -340]
+    [310, 1600, -360], [200, 1600, -350], [200, 1590, -336.5]
   ], 2.5, 'black');
 
   const inlet = new THREE.Group();
   inlet.name = 'Aquaguard cold-water inlet and accessible isolation valve - provisional';
   cabinet.add(inlet);
-  connector(inlet, 'Aquaguard inlet wall escutcheon', [55, 1610, -380.5], 15, 3, 'z', 'metal');
-  connector(inlet, 'Aquaguard inlet stub', [55, 1610, -371], 5.5, 16, 'z', 'metal');
-  box(inlet, 'Aquaguard cold-water isolation valve body', 45, 350, 1600, 20, 13, 20, 'metal');
-  connector(inlet, 'Aquaguard isolation-valve spindle', [55, 1624, -356], 5, 8, 'y', 'metal');
-  box(inlet, 'Aquaguard blue isolation-valve lever', 41, 353, 1628, 28, 6, 5, 'purifierFeed');
-  connector(inlet, 'Aquaguard feed take-off', [71.5, 1610, -356], 4.5, 13, 'x', 'purifierFeed');
+  connector(inlet, 'Aquaguard inlet wall escutcheon', [330.5, 1610, -70], 15, 3, 'x', 'metal');
+  connector(inlet, 'Aquaguard inlet stub', [321, 1610, -70], 5.5, 16, 'x', 'metal');
+  box(inlet, 'Aquaguard cold-water isolation valve body', 300, 60, 1600, 13, 20, 20, 'metal');
+  connector(inlet, 'Aquaguard isolation-valve spindle', [306, 1624, -70], 5, 8, 'y', 'metal');
+  box(inlet, 'Aquaguard blue isolation-valve lever', 303, 56, 1628, 6, 28, 5, 'purifierFeed');
+  connector(inlet, 'Aquaguard feed take-off', [306, 1610, -86.5], 4.5, 13, 'z', 'purifierFeed');
   const feedConnector = connector(cabinet, 'Aquaguard appliance feed connection - provisional',
-    [290, 1510, -95], 5, 10, 'x', 'purifierFeed');
+    [285, 1510, -331.5], 5, 10, 'z', 'purifierFeed');
   const feed = tube(cabinet, 'Aquaguard blue inlet tube behind appliance', [
-    [78, 1610, -356], [85, 1610, -356], [85, 1660, -377],
-    [300, 1660, -377], [300, 1510, -95], [295, 1510, -95]
+    [306, 1610, -93], [310, 1610, -93], [310, 1510, -350],
+    [285, 1510, -350], [285, 1510, -336.5]
   ], 3.2, 'purifierFeed');
   const rejectConnector = connector(cabinet, 'Aquaguard appliance reject-water connection - provisional',
-    [290, 1450, -120], 5, 10, 'x', 'purifierWaste');
+    [250, 1450, -331.5], 5, 10, 'z', 'purifierWaste');
   const exitLocal = new THREE.Vector3(310, 1280, -350);
   const rejectInternal = tube(cabinet, 'Aquaguard reject-water tube to underside grommet', [
-    [295, 1450, -120], [310, 1450, -120], [310, 1310, -350], exitLocal.toArray()
+    [250, 1450, -336.5], [250, 1450, -350], [310, 1310, -350], exitLocal.toArray()
   ], 3.2, 'purifierWaste');
   const grommet = new THREE.Mesh(new THREE.TorusGeometry(5.5, 1.5, 8, 24), materials.black);
   grommet.name = 'Aquaguard waste-tube underside grommet';
@@ -1013,7 +1014,7 @@ window.buildHoodDuct = function (studio) {
     name: '150 mm chimney exhaust / cabinet route to proposed side-wall outlet',
     size: '150 mm round ribbed aluminium / 160 mm cabinet pass-throughs',
     note: 'Glen 6001 SS TS ducted planning route: retains the cabinet run, then continues straight through both purifier cabinet sides towards the side wall at 1890 mm centre height and 210 mm from the cooking wall. No window bends or exposed window-side pipe remain. Solid pipe stops 5 mm before the existing wall; an orange dashed guide shows the proposed wall penetration, not a cut or working outlet. The full 150 mm bore and provisional 80 mm centreline-radius hood elbow remain. Confirm the exact outlet, compact elbow, heat/cleaning clearances, core/sleeve size, external discharge permission, hidden services and wall structure before any drilling. Original architecture and window are unchanged.',
-    bounds: [5, 125, 1810, 1277, 170, 190]
+    bounds: [5, 125, 1810, cooking.hoodOutlet.x + 72, 170, 190]
   });
   const pixels = new Uint8Array(64 * 4 * 4);
   for (let y = 0; y < 4; y++) for (let x = 0; x < 64; x++) {
@@ -1042,7 +1043,7 @@ window.buildHoodDuct = function (studio) {
     distance += length;
     return mesh;
   });
-  for (const x of [600, 450, 300]) {
+  for (const x of [600, 525, 300]) {
     const y = window.hoodDuctHeightAt(studio, x);
     const strap = new THREE.Mesh(new THREE.TorusGeometry(77, 1.2, 6, 40), materials.metal);
     strap.name = 'Chimney duct support strap ' + x;
@@ -1057,9 +1058,9 @@ window.buildHoodDuct = function (studio) {
     name: '600 mm hood bridge / removable duct-access front',
     size: '600 x 170 x 400 mm service chase / not storage',
     note: 'Shortened bridge above the 140 mm Glen body retains the 2000 mm front line. Real roof notches in the bridge and first adjoining cabinet accommodate the compact elbow and run beneath the unchanged 2032 mm ceiling. Front/rear mounting rails leave the exhaust sweep open. Lift-off front gives access; no stored contents. The compact elbow, supports, timber/heat clearances and attachment to the hood require supplier approval.',
-    bounds: [905, 5, 1830, 600, 400, 170]
+    bounds: [cooking.hob.x, 5, 1830, 600, 400, 170]
   });
-  bridge.position.set(1505, 0, -405);
+  bridge.position.set(cooking.hob.x + cooking.hob.width, 0, -405);
   bridge.rotation.y = Math.PI;
   box(bridge, 'Hood bridge left side', 0, 20, 1830, 18, 380, 170, 'cabinetWood');
   window.addHoodDuctSide(studio, bridge, 'Hood bridge duct exit side', 582, 1830, 170);
