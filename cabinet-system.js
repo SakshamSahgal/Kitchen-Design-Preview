@@ -26,8 +26,8 @@ window.prepareCabinetStyle = function (studio) {
     name: 'Oak cabinet interior', color: 0xf1e3cc, map: texture, roughness: 0.82
   });
   materials.cabinetGlass = new THREE.MeshPhysicalMaterial({
-    name: 'Clear cabinet glazing - 6 mm', color: 0xddece7, transparent: true,
-    opacity: 0.18, roughness: 0.06, metalness: 0, clearcoat: 1,
+    name: 'Smoked charcoal cabinet glazing - 6 mm', color: 0x34383b, transparent: true,
+    opacity: 0.42, roughness: 0.06, metalness: 0, clearcoat: 1,
     clearcoatRoughness: 0.08, envMapIntensity: 0.5, side: THREE.DoubleSide, depthWrite: false
   });
   materials.cabinetHardware = new THREE.MeshStandardMaterial({

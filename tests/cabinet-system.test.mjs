@@ -122,7 +122,7 @@ test('window dimming is independent of cabinet sensors, follows the master and l
   assert.equal(w.diffuser.material, k.materials.ledOff);
 });
 
-test('every glazed door has a genuinely open black frame and a clear 6 mm pane', () => {
+test('every glazed door has a genuinely open black frame and a translucent smoked 6 mm pane', () => {
   const k = fixture(true);
   for (const pivot of [...k.triangularCabinets.map(c => c.door), k.pocketAccess.door, k.cookingZone.shallowReturn.door, k.alcoveLeftReturn.door, k.alcoveUpperReturn.door,
     ...k.alcoveDisplay.cabinets.flatMap(c => [c.door, c.secondDoor, c.upperDoor, c.middleDoor].filter(Boolean))]) {
@@ -132,7 +132,7 @@ test('every glazed door has a genuinely open black frame and a clear 6 mm pane',
     const pane = panes[0], bounds = new THREE.Box3().setFromObject(pane);
     const size = bounds.getSize(new THREE.Vector3());
     assert.ok(Math.abs(Math.min(size.x, size.z) - 6) < 0.001);
-    assert.ok(pane.material.transparent && pane.material.opacity < 0.3);
+    assert.ok(pane.material.transparent && pane.material.opacity > 0.3 && pane.material.opacity < 0.6);
     assert.equal(pane.castShadow, false);
     const center = bounds.getCenter(new THREE.Vector3());
     const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(pivot.getWorldQuaternion(new THREE.Quaternion()));
